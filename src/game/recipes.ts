@@ -39,12 +39,12 @@ const RECIPE_SEEDS: RecipeSeed[] = [
   {
     name: 'Salmon Onigiri',
     chapter: 'bento',
-    ingredients: ['rice', 'salmon', 'lettuce'],
+    ingredients: ['rice', 'salmon', 'nori', 'cucumber'],
     plateStyle: 'plate',
     plateColor: '#FFD6DF',
     bgTint: '#FFECF0',
     cookingStyle: 'saute',
-    wordFocus: 'Salmon',
+    wordFocus: 'Salmon & Nori',
   },
   {
     name: 'Octopus Bento',

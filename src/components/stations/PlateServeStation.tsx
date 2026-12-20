@@ -1,181 +1,229 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ASSETS, CHARACTER_ASSETS, PROPS_ASSETS, UI_ASSETS } from '../../game/assets';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CHARACTER_ASSETS, PROPS_ASSETS, UI_ASSETS } from '../../game/assets';
 import { audio } from '../../game/audio';
 import { plateIngredient, sprinkleGarnish } from '../../game/cookingEngine';
-import { INGREDIENTS } from '../../game/ingredients';
-import type { CookingSessionState, StepItemState } from '../../game/types';
-import { type DragPoint, usePointerDrag } from '../../hooks/usePointerDrag';
-import { DraggableProp } from '../DraggableProp';
-import { HelperHand } from '../HelperHand';
-import { IngredientArt } from '../IngredientArt';
 import {
-  PaintedBadge,
-  PaintedGuideRing,
-  PaintedIcon,
-} from '../PaintedUI';
+  buildCuratedPlateItems,
+  clampInsideSafePlate,
+  getPlateLayerZ,
+} from '../../game/plateLayout';
+import type {
+  CookingSessionState,
+  DrizzleStroke,
+  FinishedPlateSnapshot,
+  PlatePlacedItem,
+  SeasoningSpeck,
+} from '../../game/types';
+import { type DragPoint, usePointerDrag } from '../../hooks/usePointerDrag';
+import {
+  buildDrizzlePoint,
+  clampToPlateBounds,
+  FinishedPlateCanvas,
+  isInsidePlateBounds,
+} from '../FinishedPlateCanvas';
+import { HelperHand } from '../HelperHand';
+import { PaintedBadge, PaintedIcon } from '../PaintedUI';
 import { ParticleLayer, type ParticleLayerHandle } from '../ParticleLayer';
-import { TransparentImg } from '../TransparentImg';
 
-interface PlacedSpot {
-  xPct: number;
-  yPct: number;
-  z: number;
-}
+const SEASONING_COLORS = ['#567E3F', '#3F5E2B', '#C95E36', '#521E1A', '#F4D89D'] as const;
 
 interface PlateServeStationProps {
   session: CookingSessionState;
+  initialPlacedItems?: PlatePlacedItem[];
   onUpdateSession: (next: CookingSessionState) => void;
-  onStepCleared: (finalState: CookingSessionState) => void;
+  onStepCleared: (finalState: CookingSessionState, snapshot: FinishedPlateSnapshot) => void;
   onStageMistake: (e: React.MouseEvent<HTMLDivElement>) => void;
 }
 
 /**
- * Phase 4 tactile Free Plate & Serve station:
- * - Free open plate canvas: drag and stack finished ingredients ANYWHERE on the plate.
- * - Squeeze sauce bottle paints a smooth soft-edged matte drizzle path directly across the dish.
- * - Herb/sesame shaker scatters painted seasoning/garnish stickers.
- * - Slide the finished plate toward Chef Capybara to serve (zero button shortcut!).
+ * Fix Pass B Finish, Drizzle, Garnish & Serve station:
+ * - Faint translucent ghost silhouettes mark every target slot inside the plate
+ *   (rice/base beneath Sunny Egg yolk, zero overlapping piles, zero rim overflow).
+ * - Clamps every placed item inside the safe inner plate ellipse with proper
+ *   z-order (`rice/base` < `protein` < `veggies` < `egg`).
+ * - Single-plating flow from Pass A stays untouched: cooked items arrive ready
+ *   to drizzle, garnish, and slide straight to Chef Capybara!
  */
 export const PlateServeStation: React.FC<PlateServeStationProps> = ({
   session,
+  initialPlacedItems,
   onUpdateSession,
   onStepCleared,
   onStageMistake,
 }) => {
-  const [plateGlow, setPlateGlow] = useState(false);
   const [capyGlow, setCapyGlow] = useState(false);
-  const [placedSpots, setPlacedSpots] = useState<Record<string, PlacedSpot>>({});
-  const [drizzlePaths, setDrizzlePaths] = useState<string[]>([]);
-  const [garnished, setGarnished] = useState(false);
+  const [drizzleStrokes, setDrizzleStrokes] = useState<DrizzleStroke[]>([]);
+  const [seasoningSpecks, setSeasoningSpecks] = useState<SeasoningSpeck[]>([]);
   const [showIdleHint, setShowIdleHint] = useState(false);
 
+  const plateStyle = session.recipe.plateStyle;
+  const isBento = plateStyle === 'bento';
+
+  // Curated non-overlapping target ghost slots (deterministic per recipe)
+  const ghostSlots = useMemo<PlatePlacedItem[]>(
+    () => buildCuratedPlateItems(session.items, plateStyle),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [session.recipe.id]
+  );
+
+  // Enforce safe inner plate/bento clamping & proper layer z-order on any handed-in items
+  const seededItems = useMemo<PlatePlacedItem[]>(() => {
+    const source =
+      initialPlacedItems && initialPlacedItems.length > 0
+        ? initialPlacedItems
+        : ghostSlots;
+    return source
+      .map((it, idx) => {
+        const clamped = clampInsideSafePlate(it.xPct, it.yPct, plateStyle);
+        return {
+          ...it,
+          xPct: Math.round(clamped.xPct),
+          yPct: Math.round(clamped.yPct),
+          z: getPlateLayerZ(it.id, idx),
+        };
+      })
+      .sort((a, b) => a.z - b.z);
+    // Seed once when entering the plate step
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const [placedItems] = useState<PlatePlacedItem[]>(seededItems);
   const plateZoneRef = useRef<HTMLDivElement | null>(null);
   const capyZoneRef = useRef<HTMLDivElement | null>(null);
   const particlesRef = useRef<ParticleLayerHandle | null>(null);
   const sessionRef = useRef(session);
   sessionRef.current = session;
-  const activePathRef = useRef<string[]>([]);
-  const zCounterRef = useRef(10);
+  const activeStrokeIdxRef = useRef<number | null>(null);
   const shakeAccumRef = useRef(0);
   const idleTimerRef = useRef<number | null>(null);
 
   const resetIdleTimer = () => {
     setShowIdleHint(false);
     if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
-    idleTimerRef.current = window.setTimeout(() => setShowIdleHint(true), 3000);
+    idleTimerRef.current = window.setTimeout(() => setShowIdleHint(true), 2800);
   };
 
   useEffect(() => {
+    let cur = sessionRef.current;
+    let changed = false;
+    for (const item of cur.items) {
+      if (!item.plated) {
+        const res = plateIngredient(cur, item.instanceId);
+        if (res.changed) {
+          cur = res.state;
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      sessionRef.current = cur;
+      onUpdateSession(cur);
+    }
     resetIdleTimer();
     return () => {
       if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const unplated = session.items.filter((i) => !i.plated);
-  const plated = session.items.filter((i) => i.plated);
-  const allPlated = unplated.length === 0;
+  const sauceColor =
+    session.recipe.chapter === 'sweets' || session.recipe.chapter === 'drinks'
+      ? '#E991A8'
+      : session.recipe.chapter === 'breakfast'
+      ? '#E89B42'
+      : '#D96548';
 
-  const handleDropIngredientOnPlate = (item: StepItemState, clientX?: number, clientY?: number) => {
-    audio.unlock();
-    resetIdleTimer();
-    const box = plateZoneRef.current?.getBoundingClientRect();
-    let xPct = 50 + (Math.random() - 0.5) * 26;
-    let yPct = 48 + (Math.random() - 0.5) * 24;
-    if (box && typeof clientX === 'number' && typeof clientY === 'number') {
-      const rx = ((clientX - box.left) / box.width) * 100;
-      const ry = ((clientY - box.top) / box.height) * 100;
-      // Keep gently inside the scalloped rim, with soft magnet near dead-center
-      const clampedX = Math.max(20, Math.min(80, rx));
-      const clampedY = Math.max(20, Math.min(78, ry));
-      xPct = Math.abs(clampedX - 50) < 6 ? 50 : clampedX;
-      yPct = Math.abs(clampedY - 50) < 6 ? 50 : clampedY;
-    }
-    zCounterRef.current += 1;
-    setPlacedSpots((prev) => ({
-      ...prev,
-      [item.instanceId]: { xPct, yPct, z: zCounterRef.current },
-    }));
-
-    const res = plateIngredient(sessionRef.current, item.instanceId);
-    if (res.changed) {
-      sessionRef.current = res.state;
-      onUpdateSession(res.state);
-      audio.playPick();
-      if (box) {
-        particlesRef.current?.burst('sparkle', clientX ?? box.left + box.width / 2, clientY ?? box.top + box.height / 2, 3);
-      }
-      audio.speak(res.state.lastPhraseSpoken, { chirp: 'happy' });
-    }
-    setPlateGlow(false);
-  };
-
-  // Pointer-drawn squeeze sauce drizzle stream strictly across the plate
   const sauceDrag = usePointerDrag<HTMLDivElement>({
-    disabled: !allPlated,
     liftScale: 1.08,
     baseRotate: 148,
     touchOffsetY: -36,
     dropZoneRef: plateZoneRef,
-    hitPad: 32,
+    hitPad: 18,
     onDragStart: () => {
       audio.unlock();
       resetIdleTimer();
-      activePathRef.current = [];
+      activeStrokeIdxRef.current = null;
     },
-    onDragMove: (pt: DragPoint, inside: boolean) => {
-      if (!inside || !allPlated) return;
+    onDragMove: (pt: DragPoint) => {
       const box = plateZoneRef.current?.getBoundingClientRect();
       if (!box) return;
-      const nx = ((pt.x - box.left) / box.width) * 100;
-      const ny = ((pt.y - box.top) / box.height) * 100;
-      const prev = activePathRef.current;
-      if (prev.length === 0) {
-        prev.push(`M ${nx.toFixed(1)} ${ny.toFixed(1)}`);
-      } else {
-        prev.push(`L ${nx.toFixed(1)} ${ny.toFixed(1)}`);
+      const nx = (pt.x - box.left) / box.width;
+      const ny = (pt.y - box.top) / box.height;
+      if (!isInsidePlateBounds(nx, ny, plateStyle, 0.015)) {
+        activeStrokeIdxRef.current = null;
+        return;
       }
-      const dStr = prev.join(' ');
-      setDrizzlePaths((paths) => {
-        if (prev.length === 1) return [...paths, dStr];
-        const copy = [...paths];
-        copy[copy.length - 1] = dStr;
-        return copy;
+
+      const clamped = clampToPlateBounds(nx * 100, ny * 100, plateStyle);
+      const newPt = buildDrizzlePoint(clamped.xPct, clamped.yPct, pt.dist);
+
+      setDrizzleStrokes((prev) => {
+        const activeIdx = activeStrokeIdxRef.current;
+        if (activeIdx === null || !prev[activeIdx]) {
+          activeStrokeIdxRef.current = prev.length;
+          return [...prev, { color: sauceColor, points: [newPt] }];
+        }
+        const stroke = prev[activeIdx];
+        const last = stroke.points[stroke.points.length - 1];
+        if (last && Math.hypot(newPt.x - last.x, newPt.y - last.y) < 1.2) {
+          return prev;
+        }
+        const next = prev.slice();
+        next[activeIdx] = {
+          ...stroke,
+          points: [...stroke.points, newPt],
+        };
+        return next;
       });
-      audio.playOilGlug();
+      audio.playSauceSqueeze();
     },
     onDragEnd: () => {
-      activePathRef.current = [];
+      activeStrokeIdxRef.current = null;
     },
   });
 
-  // Herb / sesame garnish shaker
   const garnishDrag = usePointerDrag<HTMLDivElement>({
-    disabled: !allPlated,
     liftScale: 1.1,
     baseRotate: -12,
     touchOffsetY: -40,
     dropZoneRef: plateZoneRef,
-    hitPad: 36,
+    hitPad: 24,
     onDragStart: () => {
       audio.unlock();
       resetIdleTimer();
     },
     onDragMove: (pt: DragPoint, inside: boolean) => {
-      if (!inside || !allPlated || pt.dist < 5) return;
+      if (!inside || pt.dist < 5) return;
+      const box = plateZoneRef.current?.getBoundingClientRect();
+      if (!box) return;
       shakeAccumRef.current += pt.dist;
-      if (shakeAccumRef.current >= 26) {
+      if (shakeAccumRef.current >= 22) {
         shakeAccumRef.current = 0;
         particlesRef.current?.burst('seasoning', pt.x, pt.y + 18, 2);
         audio.playShakeSeasoning();
-        setGarnished(true);
+        const cxPct = ((pt.x - box.left) / box.width) * 100;
+        const cyPct = ((pt.y - box.top) / box.height) * 100;
+        const batch: SeasoningSpeck[] = [];
+        for (let i = 0; i < 4; i++) {
+          const sx = cxPct + (Math.random() - 0.5) * 20;
+          const sy = cyPct + (Math.random() - 0.5) * 16;
+          if (isInsidePlateBounds(sx / 100, sy / 100, plateStyle, -0.02)) {
+            batch.push({
+              x: sx,
+              y: sy,
+              r: 1.4 + Math.random() * 1.4,
+              color: SEASONING_COLORS[Math.floor(Math.random() * SEASONING_COLORS.length)],
+            });
+          }
+        }
+        if (batch.length > 0) {
+          setSeasoningSpecks((prev) => [...prev.slice(-160), ...batch]);
+        }
       }
     },
   });
 
-  // Slide finished plate toward Chef Capybara target to serve!
   const servePlateDrag = usePointerDrag<HTMLDivElement>({
-    disabled: !allPlated,
     liftScale: 1.05,
     baseRotate: 0,
     touchOffsetY: -20,
@@ -188,23 +236,42 @@ export const PlateServeStation: React.FC<PlateServeStationProps> = ({
     onDragMove: (_pt, inside) => setCapyGlow(inside),
     onDragEnd: (_pt, inside, moved) => {
       setCapyGlow(false);
-      if (!inside || !moved || !allPlated) return false;
+      if (!inside || !moved) return false;
       const res = sprinkleGarnish(sessionRef.current);
       const finalState = res.state;
       audio.playReadyChime();
       const box = capyZoneRef.current?.getBoundingClientRect();
       if (box) {
-        particlesRef.current?.burst('heart', box.left + box.width / 2, box.top + box.height / 2, 5);
-        particlesRef.current?.burst('sparkle', box.left + box.width / 2, box.top + box.height / 2, 5);
+        particlesRef.current?.burst(
+          'heart',
+          box.left + box.width / 2,
+          box.top + box.height / 2,
+          5
+        );
+        particlesRef.current?.burst(
+          'sparkle',
+          box.left + box.width / 2,
+          box.top + box.height / 2,
+          5
+        );
       }
       sessionRef.current = finalState;
       onUpdateSession(finalState);
-      onStepCleared(finalState);
+      onStepCleared(finalState, {
+        items: placedItems,
+        drizzleStrokes,
+        seasoningSpecks,
+      });
       return true;
     },
   });
 
   const helperOn = showIdleHint || session.helperActive;
+  const snapshot: FinishedPlateSnapshot = {
+    items: placedItems,
+    drizzleStrokes,
+    seasoningSpecks,
+  };
 
   return (
     <div
@@ -213,175 +280,87 @@ export const PlateServeStation: React.FC<PlateServeStationProps> = ({
     >
       <ParticleLayer ref={particlesRef} />
 
-      {/* LEFT SIDE: Free ingredients to drag onto plate, OR sauce bottle & garnish shaker once plated */}
-      <div className="relative shrink-0 flex flex-col items-center justify-center min-w-[132px] sm:min-w-[200px]">
-        {!allPlated ? (
-          <div className="flex flex-wrap items-center justify-center gap-3 max-w-[240px]">
-            {unplated.map((item, idx) => {
-              const def = INGREDIENTS[item.id];
-              return (
-                <div key={item.instanceId} className="relative flex flex-col items-center">
-                  <DraggableProp
-                    dropZoneRef={plateZoneRef}
-                    hitPad={38}
-                    onDropInZone={() => undefined}
-                    onTap={() => handleDropIngredientOnPlate(item)}
-                    onDragEnd={(pt, inside, moved) => {
-                      if (inside && moved) {
-                        handleDropIngredientOnPlate(item, pt.x, pt.y);
-                      }
-                    }}
-                    onDragMoveInZone={(inside) => setPlateGlow(inside)}
-                    ariaLabel={`Drag cooked ${def.name} onto the serving plate`}
-                  >
-                    <div className="drop-shadow-[0_10px_6px_rgba(82,30,26,0.26)]">
-                      <IngredientArt
-                        id={item.id}
-                        state={item.id === 'egg' ? 'cooked' : def.prepAction === 'chop' ? 'chopped' : 'cooked'}
-                        size={86}
-                      />
-                    </div>
-                  </DraggableProp>
-                  {helperOn && idx === 0 && (
-                    <div className="absolute -top-12 left-1/2 -translate-x-1/2">
-                      <HelperHand mode="drag" pathX={120} pathY={0} label="Place!" />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="flex flex-col items-center gap-3">
-            <div className="flex items-center gap-3">
-              <div
-                ref={sauceDrag.ref}
-                {...sauceDrag.handlers}
-                style={{ transform: 'translate3d(0,0,0) rotate(148deg)', touchAction: 'none' }}
-                className={`select-none ${sauceDrag.dragging ? 'cursor-grabbing z-[60]' : 'cursor-grab'}`}
-                role="img"
-                aria-label="Drag sauce squeeze bottle across plate to drizzle"
-              >
-                <img
-                  src={PROPS_ASSETS.toolSauceBottle}
-                  alt="Sauce squeeze bottle"
-                  referrerPolicy="no-referrer"
-                  draggable={false}
-                  className="w-[74px] h-[106px] object-contain pointer-events-none drop-shadow-[0_8px_6px_rgba(82,30,26,0.26)]"
-                />
-              </div>
-
-              <div
-                ref={garnishDrag.ref}
-                {...garnishDrag.handlers}
-                style={{ transform: 'translate3d(0,0,0) rotate(-12deg)', touchAction: 'none' }}
-                className={`select-none ${garnishDrag.dragging ? 'cursor-grabbing z-[60]' : 'cursor-grab'}`}
-                role="img"
-                aria-label="Shake herb garnish over the plate"
-              >
-                <img
-                  src={PROPS_ASSETS.toolShaker}
-                  alt="Garnish shaker"
-                  referrerPolicy="no-referrer"
-                  draggable={false}
-                  className="w-[70px] h-[94px] object-contain pointer-events-none drop-shadow-[0_8px_6px_rgba(82,30,26,0.24)]"
-                />
-              </div>
+      {/* LEFT SIDE: Sauce Squeeze Bottle & Garnish Shaker */}
+      <div className="relative shrink-0 flex flex-col items-center justify-center min-w-[132px] sm:min-w-[196px]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="flex items-center gap-3">
+            <div
+              ref={sauceDrag.ref}
+              {...sauceDrag.handlers}
+              style={{ transform: 'translate3d(0,0,0) rotate(148deg)', touchAction: 'none' }}
+              className={`relative select-none ${
+                sauceDrag.dragging
+                  ? 'cursor-grabbing !z-[80]'
+                  : 'cursor-grab anim-target-pulse'
+              }`}
+              role="img"
+              aria-label="Drag sauce squeeze bottle across plate to drizzle"
+            >
+              <img
+                src={PROPS_ASSETS.toolSauceBottle}
+                alt="Sauce squeeze bottle"
+                referrerPolicy="no-referrer"
+                draggable={false}
+                className="w-[74px] h-[104px] object-contain pointer-events-none drop-shadow-[0_8px_6px_rgba(82,30,26,0.24)]"
+              />
             </div>
-            {helperOn && drizzlePaths.length === 0 && (
-              <HelperHand mode="drag" pathX={130} pathY={0} label="Drizzle!" />
-            )}
+
+            <div
+              ref={garnishDrag.ref}
+              {...garnishDrag.handlers}
+              style={{ transform: 'translate3d(0,0,0) rotate(-12deg)', touchAction: 'none' }}
+              className={`relative select-none ${
+                garnishDrag.dragging ? 'cursor-grabbing !z-[80]' : 'cursor-grab'
+              }`}
+              role="img"
+              aria-label="Shake herb garnish over the plate"
+            >
+              <img
+                src={PROPS_ASSETS.toolShaker}
+                alt="Garnish shaker"
+                referrerPolicy="no-referrer"
+                draggable={false}
+                className="w-[68px] h-[92px] object-contain pointer-events-none drop-shadow-[0_8px_6px_rgba(82,30,26,0.22)]"
+              />
+            </div>
           </div>
-        )}
+          {helperOn && drizzleStrokes.length === 0 && !sauceDrag.dragging && (
+            <HelperHand mode="drag" pathX={130} pathY={0} label="Drizzle!" />
+          )}
+        </div>
       </div>
 
-      {/* CENTER: Free Open Serving Plate Canvas (NO wrapped flex-box grid!) */}
+      {/* CENTER: Finished Plate Canvas with faint ghost silhouettes + non-overlapping z-order */}
       <div
         ref={servePlateDrag.ref}
-        {...(allPlated ? servePlateDrag.handlers : {})}
-        style={{ touchAction: allPlated ? 'none' : undefined }}
+        {...servePlateDrag.handlers}
+        style={{ touchAction: 'none' }}
         className={`relative flex items-center justify-center ${
-          allPlated
-            ? servePlateDrag.dragging
-              ? 'cursor-grabbing z-[60]'
-              : 'cursor-grab'
-            : ''
+          servePlateDrag.dragging ? 'cursor-grabbing z-[70]' : 'cursor-grab'
         }`}
-        aria-label={allPlated ? 'Slide finished plate to Chef Capybara' : 'Serving plate'}
+        aria-label="Slide finished plate to Chef Capybara"
       >
         <div
           ref={plateZoneRef}
-          className={`relative flex items-center justify-center w-[min(56vh,340px)] h-[min(56vh,340px)] min-w-[180px] min-h-[180px] transition-transform ${
-            plateGlow ? 'scale-[1.04]' : ''
-          }`}
+          className="relative flex items-center justify-center w-[min(56vh,340px)] h-[min(56vh,340px)] min-w-[190px] min-h-[190px]"
         >
-          {plateGlow && (
-            <PaintedGuideRing className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)]" />
-          )}
-          <TransparentImg
-            src={ASSETS.servingPlate}
-            alt="Scalloped serving plate"
-            className="pointer-events-none absolute inset-0 w-full h-full object-contain drop-shadow-[0_14px_10px_rgba(82,30,26,0.26)]"
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-[6%] left-[12%] right-[12%] h-[14%] rounded-full"
+            style={{
+              background:
+                'radial-gradient(ellipse closest-side at 50% 50%, rgba(56,28,16,0.34) 0%, rgba(56,28,16,0) 100%)',
+            }}
           />
-
-          {/* Freely stacked plated ingredients at their exact dropped coordinates */}
-          {plated.map((item) => {
-            const spot = placedSpots[item.instanceId] ?? { xPct: 50, yPct: 50, z: 10 };
-            return (
-              <div
-                key={item.instanceId}
-                className="pointer-events-none absolute anim-slice drop-shadow-[0_6px_4px_rgba(82,30,26,0.24)]"
-                style={{
-                  left: `${spot.xPct}%`,
-                  top: `${spot.yPct}%`,
-                  zIndex: spot.z,
-                  transform: 'translate(-50%, -50%)',
-                }}
-              >
-                <IngredientArt
-                  id={item.id}
-                  state={item.id === 'egg' ? 'cooked' : INGREDIENTS[item.id].prepAction === 'chop' ? 'chopped' : 'cooked'}
-                  size={86}
-                />
-              </div>
-            );
-          })}
-
-          {/* Soft-edged matte garnish cluster when shaker was used */}
-          {garnished && (
-            <img
-              src={PROPS_ASSETS.fxSeasoning}
-              alt=""
-              referrerPolicy="no-referrer"
-              draggable={false}
-              className="pointer-events-none absolute left-[28%] top-[28%] w-[44%] h-[44%] object-contain z-40 opacity-90"
-            />
-          )}
-
-          {/* Lightweight SVG stroke overlay strictly for user-squeezed matte sauce drizzle */}
-          {drizzlePaths.length > 0 && (
-            <svg
-              viewBox="0 0 100 100"
-              className="pointer-events-none absolute inset-0 w-full h-full z-50"
-              aria-hidden="true"
-            >
-              {drizzlePaths.map((d, i) => (
-                <path
-                  key={i}
-                  d={d}
-                  fill="none"
-                  stroke="#D96548"
-                  strokeWidth="2.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  opacity="0.9"
-                />
-              ))}
-            </svg>
-          )}
+          <FinishedPlateCanvas
+            snapshot={snapshot}
+            plateStyle={plateStyle}
+            ghostSlots={ghostSlots}
+            itemSize={isBento ? 58 : 74}
+          />
         </div>
 
-        {allPlated && helperOn && !servePlateDrag.dragging && (
+        {helperOn && drizzleStrokes.length > 0 && !servePlateDrag.dragging && (
           <div className="pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2">
             <HelperHand mode="drag" pathX={160} pathY={0} label="Serve!" />
           </div>
@@ -392,13 +371,10 @@ export const PlateServeStation: React.FC<PlateServeStationProps> = ({
       <div
         ref={capyZoneRef}
         className={`relative shrink-0 flex flex-col items-center justify-center transition-transform ${
-          capyGlow ? 'scale-112' : allPlated ? 'anim-float' : 'opacity-65'
+          capyGlow ? 'scale-110' : 'anim-target-pulse'
         }`}
         aria-label="Slide plate here to serve Chef Capybara"
       >
-        {(capyGlow || allPlated) && (
-          <PaintedGuideRing className="absolute -inset-3 w-[calc(100%+24px)] h-[calc(100%+24px)]" />
-        )}
         <PaintedBadge variant="avatar" className="w-28 h-28 sm:w-36 sm:h-36 p-2">
           <span className="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
             <img
@@ -410,19 +386,17 @@ export const PlateServeStation: React.FC<PlateServeStationProps> = ({
             />
           </span>
         </PaintedBadge>
-        {allPlated && (
-          <img
-            src={UI_ASSETS.iconHeart}
-            alt=""
-            referrerPolicy="no-referrer"
-            draggable={false}
-            className="pointer-events-none absolute -top-2 -right-1 w-9 h-9 object-contain drop-shadow"
-          />
-        )}
+        <img
+          src={UI_ASSETS.iconHeart}
+          alt=""
+          referrerPolicy="no-referrer"
+          draggable={false}
+          className="pointer-events-none absolute -top-2 -right-1 w-8 h-8 object-contain drop-shadow"
+        />
         <div className="mt-1 flex items-center gap-1">
           <PaintedIcon name="sparkles" size={18} />
           <span className="font-[var(--font-display)] text-sm sm:text-base font-bold text-[#521E1A]">
-            Slide to Capy!
+            Serve!
           </span>
         </div>
       </div>

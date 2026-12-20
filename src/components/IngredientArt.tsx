@@ -48,6 +48,7 @@ const PNG_RAW_ASSETS: Partial<Record<IngredientId, string>> = {
   lemon: INGREDIENT_ASSETS.lemon,
   cocoa: INGREDIENT_ASSETS.cocoa,
   oats: INGREDIENT_ASSETS.oats,
+  nori: INGREDIENT_ASSETS.nori,
 };
 
 // Phase 5: distinct clean starfruit retaining the 5-seed inner star pattern
@@ -141,13 +142,7 @@ const SCRAP_SPRITES: Partial<Record<IngredientId, SheetCell>> = {
   strawberry: { sheet: ASSETS.paintedScrapsPantryC, cols: 4, rows: 2, col: 3, row: 1 },
 };
 
-const EGG_RAW_BOWL: SheetCell = {
-  sheet: ASSETS.eggStatesSheet,
-  cols: 2,
-  rows: 2,
-  col: 0,
-  row: 1,
-};
+// Pass C replaced egg_states_sheet (0,1) baby-blue bowl with warm cream raw egg PNG
 
 const EGG_COOKED_SUNNY: SheetCell = {
   sheet: ASSETS.eggStatesSheet,
@@ -209,8 +204,8 @@ export const IngredientArt: React.FC<IngredientArtProps> = ({
   if (id === 'egg') {
     if (state === 'cracked') {
       return (
-        <div className={`relative shrink-0 ${className}`} style={{ width: size, height: size }} role="img" aria-label="Raw cracked egg in bowl">
-          {renderCell(EGG_RAW_BOWL, 'Raw cracked egg in bowl')}
+        <div className={`relative shrink-0 ${className}`} style={{ width: size, height: size }} role="img" aria-label="Raw cracked egg in warm cream bowl">
+          {renderPng(INGREDIENT_ASSETS.eggRawBowl, 'Raw cracked egg in warm cream bowl')}
         </div>
       );
     }

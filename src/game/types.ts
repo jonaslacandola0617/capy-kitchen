@@ -75,7 +75,8 @@ export type IngredientId =
   | 'lemon'
   | 'starfruit'
   | 'cocoa'
-  | 'oats';
+  | 'oats'
+  | 'nori';
 
 export interface IngredientDef {
   id: IngredientId;
@@ -173,3 +174,37 @@ export interface SavedProgress {
   voiceOn: boolean;
   totalStars: number;
 }
+
+export interface DrizzlePoint {
+  x: number;
+  y: number;
+  w: number;
+}
+
+export interface DrizzleStroke {
+  color: string;
+  points: DrizzlePoint[];
+}
+
+export interface SeasoningSpeck {
+  x: number;
+  y: number;
+  r: number;
+  color: string;
+}
+
+export interface PlatePlacedItem {
+  instanceId: string;
+  id: IngredientId;
+  xPct: number;
+  yPct: number;
+  z: number;
+  state: 'cooked' | 'chopped' | 'raw';
+}
+
+export interface FinishedPlateSnapshot {
+  items: PlatePlacedItem[];
+  drizzleStrokes: DrizzleStroke[];
+  seasoningSpecks: SeasoningSpeck[];
+}
+

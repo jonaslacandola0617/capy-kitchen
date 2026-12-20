@@ -12,17 +12,13 @@ import {
   placePrepItem,
 } from '../../game/cookingEngine';
 import { INGREDIENTS } from '../../game/ingredients';
-import type { CookingSessionState } from '../../game/types';
+import type { CookingSessionState, IngredientId } from '../../game/types';
 import { type DragPoint, usePointerDrag } from '../../hooks/usePointerDrag';
 import { DraggableProp } from '../DraggableProp';
 import { HelperHand } from '../HelperHand';
 import { IngredientArt } from '../IngredientArt';
 import { CompostBinArt, KnifeArt } from '../KitchenProps';
-import {
-  PaintedGuideRing,
-  PaintedIcon,
-  PaintedProgressBar,
-} from '../PaintedUI';
+import { PaintedIcon } from '../PaintedUI';
 import { ParticleLayer, type ParticleLayerHandle } from '../ParticleLayer';
 
 interface ChopStationProps {
@@ -58,12 +54,67 @@ function segmentsCross(
 }
 
 /**
- * Phase 3 tactile Chop & Prep Station:
- * 1. Drag active veggie from the left sky-rimmed bowl onto the wooden cutting board.
- * 2. If peelable, hold & glide the real draggable sage Y-peeler across it to shave peel slivers.
- * 3. Slide the real draggable knife across dashed hand-drawn cut lines to slice (zero tap-to-chop!).
- * 4. Drag any real scrap to the smiling green compost bin.
- * 5. Drag finished slices into the matching color-trimmed ceramic holding bowl.
+ * Keeps the INTACT whole food sprite on the cutting board and physically splits
+ * it into slice-by-slice clip-path segments so octopus sausage keeps its eyes &
+ * legs, salmon keeps its grain, and starfruit keeps its full body from whole -> sliced!
+ */
+const SlicedFoodSprite: React.FC<{
+  id: IngredientId;
+  size: number;
+  chopsDone: number;
+  chopsNeeded: number;
+  peelFilter?: string;
+}> = ({ id, size, chopsDone, chopsNeeded, peelFilter }) => {
+  const sliceCount = Math.max(2, chopsNeeded + 1);
+  // First cut starts at right boundary (sliceCount - 1), working left cleanly
+  const cutsMade = Math.min(chopsDone, sliceCount - 1);
+
+  return (
+    <div
+      className="relative select-none pointer-events-none"
+      style={{
+        width: size,
+        height: size,
+        filter: peelFilter,
+      }}
+    >
+      {Array.from({ length: sliceCount }).map((_, idx) => {
+        const leftPct = (idx / sliceCount) * 100;
+        const rightPct = ((sliceCount - 1 - idx) / sliceCount) * 100;
+        // Calculate how many completed cuts sit to the left of this slice
+        const firstCutBoundary = sliceCount - cutsMade;
+        const isDetachedRight = idx >= firstCutBoundary;
+        const separationRank = isDetachedRight ? idx - firstCutBoundary + 1 : 0;
+        const tx = isDetachedRight ? separationRank * 13 : cutsMade > 0 ? -cutsMade * 3 : 0;
+        const ty = isDetachedRight ? (idx % 2 === 0 ? -3 : 3) : 0;
+        const rot = isDetachedRight ? separationRank * 3.8 : 0;
+
+        return (
+          <div
+            key={idx}
+            className="absolute inset-0 flex items-center justify-center drop-shadow-[0_7px_4px_rgba(82,30,26,0.22)]"
+            style={{
+              clipPath: `inset(0% ${rightPct.toFixed(2)}% 0% ${leftPct.toFixed(2)}%)`,
+              transform: `translate3d(${tx}px, ${ty}px, 0) rotate(${rot}deg)`,
+              transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+          >
+            <IngredientArt id={id} size={size} state="raw" />
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+/**
+ * Fix Pass B tactile Chop & Prep Station:
+ * - True slice-by-slice physical separation on the intact whole sprite (never
+ *   morphs octopus sausage into a plain cylinder, salmon into cubes, or loses half
+ *   a starfruit!). Only swaps to the neat prepped pile inside the holding bowl.
+ * - Soft matte rounded juice drops, tiny translucent leaf flecks, and smooth
+ *   curling peel ribbons (ZERO blocky square pixel confetti!).
+ * - Scrap bin lid flaps open on drag-over and snaps shut with a cute bounce + thud.
  */
 export const ChopStation: React.FC<ChopStationProps> = ({
   session,
@@ -74,7 +125,7 @@ export const ChopStation: React.FC<ChopStationProps> = ({
   const [boardGlow, setBoardGlow] = useState(false);
   const [binGlow, setBinGlow] = useState(false);
   const [bowlGlow, setBowlGlow] = useState(false);
-  const [binHappy, setBinHappy] = useState(false);
+  const [binSnap, setBinSnap] = useState(false);
   const [hopId, setHopId] = useState<string | null>(null);
   const [showIdleHint, setShowIdleHint] = useState(false);
 
@@ -127,69 +178,65 @@ export const ChopStation: React.FC<ChopStationProps> = ({
     ? Math.max(0, activeItem.chopsNeeded - activeItem.chopsDone)
     : 0;
 
-  const activeVisualState = !activeItem
-    ? 'raw'
-    : activeItem.chopsDone === 0
-    ? 'raw'
-    : activeItem.chopsDone < activeItem.chopsNeeded
-    ? 'midcut'
-    : 'chopped';
+  const sliceCount = activeItem ? Math.max(2, activeItem.chopsNeeded + 1) : 3;
+  // Next dashed vertical cut line moves right -> left matching the physical slice bands
+  const nextCutIdx = activeItem ? Math.max(1, sliceCount - 1 - activeItem.chopsDone) : 1;
+  const nextLinePct = nextCutIdx / sliceCount;
 
-  // Ensure knifeReady is unlocked automatically once player starts cutting with the real knife
   const ensureKnifeReady = (cur: CookingSessionState) => {
     if (cur.knifeReady) return cur;
     return placeKnifeOnBoard(cur).state;
   };
 
-  // Real draggable PEELER (60fps DOM ref drag)
+  // Draggable Y-Peeler emitting smooth curling peel ribbons
   const peelerDrag = usePointerDrag<HTMLDivElement>({
     disabled: !isOnBoard || isPeeled,
     liftScale: 1.12,
     baseRotate: -12,
     touchOffsetY: -44,
     dropZoneRef: foodBoxRef,
-    hitPad: 36,
+    hitPad: 38,
     onDragMove: (pt: DragPoint, inside: boolean) => {
       if (!inside) return;
       const cur = sessionRef.current;
       const act = getActiveChopItem(cur);
       if (!act || !act.boardPlaced || act.peeled || !needsPeel(act.id)) return;
       resetIdleTimer();
+      const def = INGREDIENTS[act.id];
 
       peelFxAccumRef.current += pt.dist;
-      if (peelFxAccumRef.current >= 28) {
+      if (peelFxAccumRef.current >= 24) {
         peelFxAccumRef.current = 0;
-        particlesRef.current?.burst('peel', pt.x, pt.y, 1);
+        particlesRef.current?.burst('peel', pt.x, pt.y, 1, def.primaryColor);
         audio.playPeelScrape();
       }
 
       peelAccumRef.current += pt.dist;
-      if (peelAccumRef.current >= 26) {
+      if (peelAccumRef.current >= 24) {
         const consumed = peelAccumRef.current;
         peelAccumRef.current = 0;
-        const res = peelIngredient(cur, act.instanceId, consumed / 240);
+        const res = peelIngredient(cur, act.instanceId, consumed / 230);
         if (res.changed) {
           sessionRef.current = res.state;
           onUpdateSession(res.state);
           if (res.peeledNow) {
             audio.playWashClean();
             particlesRef.current?.burst('sparkle', pt.x, pt.y, 5);
-            particlesRef.current?.burst('peel', pt.x, pt.y, 3);
-            audio.speak(res.state.lastPhraseSpoken, { chirp: 'happy' });
+            particlesRef.current?.burst('peel', pt.x, pt.y, 3, def.primaryColor);
           }
         }
       }
     },
   });
 
-  // Real draggable KNIFE — checks real 2D segment crossing against dashed cut guide line!
+  // Draggable Knife checking real 2D segment crossing along the active slice guide
   const knifeDrag = usePointerDrag<HTMLDivElement>({
     disabled: !isOnBoard || !isPeeled || isCutFinished,
     liftScale: 1.1,
     baseRotate: -18,
     touchOffsetY: -50,
     dropZoneRef: foodBoxRef,
-    hitPad: 42,
+    hitPad: 44,
     onDragStart: () => {
       audio.unlock();
       resetIdleTimer();
@@ -204,13 +251,12 @@ export const ChopStation: React.FC<ChopStationProps> = ({
       if (!act || !act.boardPlaced || act.chopsDone >= act.chopsNeeded) return;
       if (needsPeel(act.id) && !act.peeled) return;
 
-      // Guide line segment sits vertically across the center of the food box
-      const linePct = act.chopsDone === 0 ? 0.5 : 0.36;
-      const lx = box.left + box.width * linePct;
-      const lyTop = box.top + box.height * 0.14;
-      const lyBot = box.top + box.height * 0.86;
+      const total = Math.max(2, act.chopsNeeded + 1);
+      const cutIdx = Math.max(1, total - 1 - act.chopsDone);
+      const lx = box.left + box.width * (cutIdx / total);
+      const lyTop = box.top + box.height * 0.1;
+      const lyBot = box.top + box.height * 0.9;
 
-      // Accept either crossing the dashed vertical guide line OR a decisive downward slash across the veggie center
       const crossed = segmentsCross(
         pt.prevX,
         pt.prevY,
@@ -222,9 +268,9 @@ export const ChopStation: React.FC<ChopStationProps> = ({
         lyBot
       );
       const slashedThrough =
-        pt.dist > 14 &&
-        pt.x >= box.left &&
-        pt.x <= box.right &&
+        pt.dist > 12 &&
+        pt.x >= box.left - 8 &&
+        pt.x <= box.right + 8 &&
         pt.y >= box.top &&
         pt.y <= box.bottom &&
         ((pt.prevY < box.top + box.height * 0.45 && pt.y >= box.top + box.height * 0.55) ||
@@ -232,24 +278,29 @@ export const ChopStation: React.FC<ChopStationProps> = ({
 
       if (!crossed && !slashedThrough) return;
 
-      cutCooldownRef.current = now + 280;
+      cutCooldownRef.current = now + 260;
       resetIdleTimer();
       const ready = ensureKnifeReady(cur);
       const res = chopIngredient(ready, act.instanceId);
       if (!res.changed) return;
 
+      const def = INGREDIENTS[act.id];
       audio.playChop();
       setHopId(act.instanceId);
       window.setTimeout(() => setHopId(null), 280);
-      particlesRef.current?.burst('crumb', lx, box.top + box.height * 0.5, 4);
-      if (res.itemFinished) {
-        particlesRef.current?.burst('sparkle', lx, box.top + box.height * 0.5, 4);
+
+      // Soft matte rounded juice drops + tiny translucent leaf flecks (NO square confetti!)
+      const midY = box.top + box.height * 0.52;
+      particlesRef.current?.burst('juice', lx, midY, 4, def.primaryColor);
+      if (def.accentColor && def.accentColor !== def.primaryColor) {
+        particlesRef.current?.burst('leaf', lx, midY - 6, 2, def.accentColor);
       }
+      if (res.itemFinished) {
+        particlesRef.current?.burst('sparkle', lx, midY, 4);
+      }
+
       sessionRef.current = res.state;
       onUpdateSession(res.state);
-      audio.speak(res.state.lastPhraseSpoken, {
-        chirp: res.itemFinished ? 'happy' : 'curious',
-      });
     },
   });
 
@@ -259,11 +310,10 @@ export const ChopStation: React.FC<ChopStationProps> = ({
     resetIdleTimer();
     const res = placeItemOnBoard(sessionRef.current, activeItem.instanceId);
     if (!res.changed) return;
-    audio.playPick();
+    audio.playSlotSnap();
     setBoardGlow(false);
     sessionRef.current = res.state;
     onUpdateSession(res.state);
-    audio.speak(res.state.lastPhraseSpoken, { chirp: 'happy' });
   };
 
   const handleClearScrap = () => {
@@ -274,15 +324,14 @@ export const ChopStation: React.FC<ChopStationProps> = ({
     if (!res.changed) return;
     audio.playTrash();
     setBinGlow(false);
-    setBinHappy(true);
-    window.setTimeout(() => setBinHappy(false), 550);
+    setBinSnap(true);
+    window.setTimeout(() => setBinSnap(false), 450);
     const binBox = binZoneRef.current?.getBoundingClientRect();
     if (binBox) {
       particlesRef.current?.burst('sparkle', binBox.left + binBox.width / 2, binBox.top + 32, 4);
     }
     sessionRef.current = res.state;
     onUpdateSession(res.state);
-    audio.speak(res.state.lastPhraseSpoken, { chirp: 'happy' });
     if (res.stepCleared) onStepCleared(res.state);
   };
 
@@ -292,19 +341,27 @@ export const ChopStation: React.FC<ChopStationProps> = ({
     resetIdleTimer();
     const res = placePrepItem(sessionRef.current, activeItem.instanceId);
     if (!res.changed) return;
-    audio.playPick();
+    audio.playSlotSnap();
     setBowlGlow(false);
     const bowlBox = prepBowlRef.current?.getBoundingClientRect();
     if (bowlBox) {
-      particlesRef.current?.burst('sparkle', bowlBox.left + bowlBox.width / 2, bowlBox.top + bowlBox.height / 2, 5);
+      particlesRef.current?.burst(
+        'sparkle',
+        bowlBox.left + bowlBox.width / 2,
+        bowlBox.top + bowlBox.height / 2,
+        5
+      );
     }
     sessionRef.current = res.state;
     onUpdateSession(res.state);
-    audio.speak(res.state.lastPhraseSpoken, { chirp: 'happy' });
     if (res.stepCleared) onStepCleared(res.state);
   };
 
   const helperOn = showIdleHint || session.helperActive;
+  const peelFilter =
+    isPeelable && !isPeeled
+      ? `sepia(${(0.28 * (1 - peelProgress)).toFixed(2)}) saturate(${(0.9 + peelProgress * 0.16).toFixed(2)})`
+      : undefined;
 
   return (
     <div
@@ -313,7 +370,7 @@ export const ChopStation: React.FC<ChopStationProps> = ({
     >
       <ParticleLayer ref={particlesRef} />
 
-      {/* LEFT SIDE: Waiting veggie bowl OR smiling green compost bin when scraps exist */}
+      {/* LEFT SIDE: Waiting veggie bowl OR face-free compost scrap bin with animated lid */}
       <div className="relative shrink-0 flex flex-col items-center justify-center w-[min(22vh,152px)]">
         {activeItem && activeDef && !isOnBoard ? (
           <div className="relative flex flex-col items-center">
@@ -347,38 +404,45 @@ export const ChopStation: React.FC<ChopStationProps> = ({
           <div
             ref={binZoneRef}
             className={`relative shrink-0 flex items-center justify-center transition-transform ${
-              binGlow ? 'scale-110' : ''
+              binGlow ? 'scale-108' : showActiveScrap ? 'anim-target-pulse' : ''
             }`}
-            aria-label="Smiling Green Compost Bin"
+            aria-label="Compost Scrap Bin"
           >
-            {binGlow && (
-              <PaintedGuideRing className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)]" />
-            )}
-            <CompostBinArt size={136} happy={binHappy || binGlow} />
+            <CompostBinArt
+              size={136}
+              happy={binSnap || binGlow}
+              lidOpen={binGlow}
+              lidSnap={binSnap}
+            />
           </div>
         ) : (
           <div className="w-[120px] h-[120px]" aria-hidden="true" />
         )}
       </div>
 
-      {/* CENTER: Wooden Cutting Board holding ONE active item */}
+      {/* CENTER: Wooden Cutting Board holding ONE intact food sprite sliced physically */}
       <div
         ref={boardZoneRef}
         className={`relative flex items-center justify-center h-[min(56vh,390px)] max-w-[50vw] aspect-[4/3] transition-transform ${
-          boardGlow && !isOnBoard ? 'scale-[1.03]' : ''
+          boardGlow && !isOnBoard ? 'scale-[1.04]' : ''
         }`}
         aria-label="Chopping Board"
       >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-[6%] left-[12%] right-[12%] h-[12%] rounded-full"
+          style={{
+            background:
+              'radial-gradient(ellipse closest-side at 50% 50%, rgba(56,28,16,0.34) 0%, rgba(56,28,16,0) 100%)',
+          }}
+        />
         <img
           src={ASSETS.woodenBoard}
           alt="Wooden cutting board"
           referrerPolicy="no-referrer"
           draggable={false}
-          className="pointer-events-none absolute inset-0 w-full h-full object-contain drop-shadow-[0_14px_10px_rgba(82,30,26,0.24)]"
+          className="pointer-events-none absolute inset-0 w-full h-full object-contain drop-shadow-[0_10px_8px_rgba(82,30,26,0.18)]"
         />
-        {boardGlow && !isOnBoard && (
-          <PaintedGuideRing className="absolute inset-8 w-[calc(100%-64px)] h-[calc(100%-64px)]" />
-        )}
 
         {activeItem && activeDef && isOnBoard && (
           <div className="relative z-10 flex items-center justify-center gap-3 pl-[18%] pr-[8%]">
@@ -392,56 +456,53 @@ export const ChopStation: React.FC<ChopStationProps> = ({
                     }`}
                     aria-label={`${activeDef.name} on board`}
                   >
-                    <div
-                      className="drop-shadow-[0_10px_6px_rgba(82,30,26,0.28)]"
-                      style={{
-                        filter:
-                          isPeelable && !isPeeled
-                            ? `sepia(${(0.3 * (1 - peelProgress)).toFixed(2)}) saturate(${(0.88 + peelProgress * 0.2).toFixed(2)})`
-                            : undefined,
-                      }}
-                    >
-                      <IngredientArt
-                        id={activeItem.id}
-                        size={162}
-                        state={activeVisualState}
-                      />
-                    </div>
+                    <SlicedFoodSprite
+                      id={activeItem.id}
+                      size={162}
+                      chopsDone={activeItem.chopsDone}
+                      chopsNeeded={activeItem.chopsNeeded}
+                      peelFilter={peelFilter}
+                    />
 
-                    {/* Hand-drawn dashed cut guide lines (shown after peeling!) */}
+                    {/* Crisp dashed cut guide lines matching the physical slice bands */}
                     {isPeeled && cutsRemaining > 0 && (
                       <div
-                        className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                        className="pointer-events-none absolute inset-0"
                         aria-hidden="true"
                       >
                         <span
-                          className="absolute top-[12%] h-[76%] rounded-full border-r-[5px] border-dashed border-[#FFF7EA] drop-shadow-[0_0_2px_rgba(82,30,26,0.85)]"
-                          style={{
-                            left: activeItem.chopsDone === 0 ? '50%' : '36%',
-                          }}
+                          className="absolute top-[10%] h-[80%] rounded-full border-r-[4.5px] border-dashed border-[#FFF7EA] drop-shadow-[0_0_2px_rgba(82,30,26,0.88)]"
+                          style={{ left: `${nextLinePct * 100}%` }}
                         />
-                        {cutsRemaining > 1 && (
+                        {cutsRemaining > 1 && nextCutIdx > 1 && (
                           <span
-                            className="absolute top-[16%] h-[68%] rounded-full border-r-[4px] border-dashed border-[#FFF7EA]/70 drop-shadow-[0_0_2px_rgba(82,30,26,0.7)]"
-                            style={{ left: '36%' }}
+                            className="absolute top-[16%] h-[68%] rounded-full border-r-[3.5px] border-dashed border-[#FFF7EA]/65 drop-shadow-[0_0_2px_rgba(82,30,26,0.65)]"
+                            style={{ left: `${((nextCutIdx - 1) / sliceCount) * 100}%` }}
                           />
                         )}
                       </div>
                     )}
 
-                    {/* Peeling progress bar */}
+                    {/* Slim peel progress bar */}
                     {isPeelable && !isPeeled && peelProgress > 0.02 && (
-                      <div className="pointer-events-none absolute -bottom-5 left-1/2 -translate-x-1/2">
-                        <PaintedProgressBar
-                          value={peelProgress}
-                          variant="butter"
-                          className="w-[100px] h-[20px]"
-                          ariaLabel={`Peel progress for ${activeDef.name}`}
+                      <div
+                        className="pointer-events-none absolute -bottom-4 left-1/2 -translate-x-1/2 w-[92px] h-[10px] rounded-full bg-[#FFF7EA]/92 border-[2px] border-[#521E1A]/80 overflow-hidden"
+                        role="progressbar"
+                        aria-valuenow={Math.round(peelProgress * 100)}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label={`Peel progress for ${activeDef.name}`}
+                      >
+                        <div
+                          className="h-full rounded-full transition-[width] duration-100 ease-out"
+                          style={{
+                            width: `${peelProgress * 100}%`,
+                            background: 'linear-gradient(90deg, #FFE066 0%, #F5A842 100%)',
+                          }}
                         />
                       </div>
                     )}
 
-                    {/* Animated helper hand showing peel scrub OR knife slice path */}
                     {helperOn && (
                       <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                         {isPeelable && !isPeeled ? (
@@ -455,16 +516,17 @@ export const ChopStation: React.FC<ChopStationProps> = ({
                 ) : (
                   <DraggableProp
                     dropZoneRef={prepBowlRef}
-                    hitPad={42}
+                    hitPad={44}
                     onDropInZone={handlePlacePrepItem}
                     onDragMoveInZone={(inside) => setBowlGlow(inside)}
                     ariaLabel={`Drag sliced ${activeDef.name} to holding bowl`}
                   >
-                    <div className="drop-shadow-[0_10px_6px_rgba(82,30,26,0.28)] anim-slice">
-                      <IngredientArt
+                    <div className="anim-slice">
+                      <SlicedFoodSprite
                         id={activeItem.id}
                         size={146}
-                        state="chopped"
+                        chopsDone={activeItem.chopsDone}
+                        chopsNeeded={activeItem.chopsNeeded}
                       />
                     </div>
                   </DraggableProp>
@@ -480,16 +542,16 @@ export const ChopStation: React.FC<ChopStationProps> = ({
 
             {/* Real painted scrap waits on board corner after cutting finishes */}
             {showActiveScrap && (
-              <div className="relative anim-slice">
+              <div className="relative anim-slice ml-3">
                 <DraggableProp
                   dropZoneRef={binZoneRef}
-                  hitPad={42}
+                  hitPad={44}
                   onDropInZone={handleClearScrap}
                   onDragMoveInZone={(inside) => setBinGlow(inside)}
                   ariaLabel={`Drag ${activeDef.scrapName} to compost bin`}
                 >
                   <div className="drop-shadow-[0_8px_5px_rgba(82,30,26,0.24)]">
-                    <IngredientArt id={activeItem.id} state="scrap" size={92} />
+                    <IngredientArt id={activeItem.id} state="scrap" size={88} />
                   </div>
                 </DraggableProp>
                 {helperOn && (
@@ -503,7 +565,7 @@ export const ChopStation: React.FC<ChopStationProps> = ({
         )}
       </div>
 
-      {/* RIGHT SIDE: Real draggable Peeler OR real draggable Knife OR color-trimmed Holding Bowl */}
+      {/* RIGHT SIDE: Peeler OR Knife OR color-trimmed Holding Bowl */}
       <div className="relative shrink-0 flex flex-col items-center justify-center w-[min(28vh,188px)] gap-3">
         {isOnBoard && isPeelable && !isPeeled && (
           <div className="relative flex flex-col items-center">
@@ -526,7 +588,7 @@ export const ChopStation: React.FC<ChopStationProps> = ({
                 alt="Sage vegetable peeler"
                 referrerPolicy="no-referrer"
                 draggable={false}
-                className="w-[128px] h-[128px] object-contain drop-shadow-[0_10px_8px_rgba(82,30,26,0.26)] pointer-events-none"
+                className="w-[126px] h-[126px] object-contain drop-shadow-[0_10px_8px_rgba(82,30,26,0.24)] pointer-events-none"
               />
             </div>
             {helperOn && !peelerDrag.dragging && (
@@ -554,8 +616,8 @@ export const ChopStation: React.FC<ChopStationProps> = ({
               aria-label="Drag knife across the dashed cut line"
             >
               <KnifeArt
-                size={150}
-                className="drop-shadow-[0_12px_8px_rgba(82,30,26,0.26)] pointer-events-none"
+                size={146}
+                className="drop-shadow-[0_12px_8px_rgba(82,30,26,0.24)] pointer-events-none"
               />
             </div>
             {helperOn && !knifeDrag.dragging && (
@@ -566,38 +628,101 @@ export const ChopStation: React.FC<ChopStationProps> = ({
           </div>
         )}
 
-        {/* Color-trimmed ceramic holding bowl ALWAYS visible when collecting or placing */}
-        <div
-          ref={prepBowlRef}
-          data-prep-dish="true"
-          className={`relative shrink-0 w-[min(26vh,166px)] h-[min(22vh,140px)] flex items-center justify-center transition-transform ${
-            bowlGlow && isCutFinished ? 'scale-110' : ''
-          }`}
-          aria-label="Color-trimmed Holding Bowl"
-        >
-          {isCutFinished && activeItem && !activeItem.prepPlaced && (
-            <PaintedGuideRing className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)]" />
-          )}
-          <img
-            src={targetBowlSrc}
-            alt="Prep holding bowl"
-            referrerPolicy="no-referrer"
-            draggable={false}
-            className="w-full h-full object-contain drop-shadow-[0_12px_8px_rgba(82,30,26,0.24)]"
-          />
-          <div className="pointer-events-none absolute inset-0 flex flex-wrap items-center justify-center -mt-3 px-4">
-            {preppedItems.map((p) => (
-              <div key={p.instanceId} className="relative anim-slice -m-4 drop-shadow">
-                <IngredientArt id={p.id} state="chopped" size={62} />
-                <PaintedIcon
-                  name="sparkles"
-                  size={15}
-                  className="absolute -top-0.5 -right-0.5"
+        {/* Color-trimmed ceramic holding bowl(s) — splits into 2 neat bowls when >2 items so nothing overflows! */}
+        {preppedItems.length > 2 ? (
+          <div
+            ref={prepBowlRef}
+            data-prep-dish="true"
+            className={`relative shrink-0 flex items-center justify-center gap-2 transition-transform ${
+              bowlGlow && isCutFinished
+                ? 'scale-108'
+                : isCutFinished && activeItem && !activeItem.prepPlaced
+                ? 'anim-target-pulse'
+                : ''
+            }`}
+            aria-label="Color-trimmed Holding Bowls"
+          >
+            {[
+              { items: preppedItems.slice(0, 2), src: BOWL_RIM_CYCLE[0] },
+              { items: preppedItems.slice(2), src: BOWL_RIM_CYCLE[1] },
+            ].map((bowl, bIdx) => (
+              <div
+                key={bIdx}
+                className="relative w-[min(17vh,106px)] h-[min(15vh,92px)] flex items-center justify-center"
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-0 left-[14%] right-[14%] h-[20%] rounded-full"
+                  style={{
+                    background:
+                      'radial-gradient(ellipse closest-side at 50% 50%, rgba(56,28,16,0.3) 0%, rgba(56,28,16,0) 100%)',
+                  }}
                 />
+                <img
+                  src={bowl.src}
+                  alt="Prep holding bowl"
+                  referrerPolicy="no-referrer"
+                  draggable={false}
+                  className="w-full h-full object-contain drop-shadow-[0_6px_5px_rgba(82,30,26,0.18)]"
+                />
+                <div
+                  className="pointer-events-none absolute inset-0 flex flex-wrap items-center justify-center content-center px-3 -mt-2"
+                  style={{ clipPath: 'ellipse(38% 34% at 50% 44%)' }}
+                >
+                  {bowl.items.map((p) => (
+                    <div key={p.instanceId} className="relative anim-slice -m-2 drop-shadow">
+                      <IngredientArt id={p.id} state="chopped" size={38} />
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
           </div>
-        </div>
+        ) : (
+          <div
+            ref={prepBowlRef}
+            data-prep-dish="true"
+            className={`relative shrink-0 w-[min(25vh,160px)] h-[min(21vh,134px)] flex items-center justify-center transition-transform ${
+              bowlGlow && isCutFinished
+                ? 'scale-110'
+                : isCutFinished && activeItem && !activeItem.prepPlaced
+                ? 'anim-target-pulse'
+                : ''
+            }`}
+            aria-label="Color-trimmed Holding Bowl"
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-0 left-[14%] right-[14%] h-[22%] rounded-full"
+              style={{
+                background:
+                  'radial-gradient(ellipse closest-side at 50% 50%, rgba(56,28,16,0.32) 0%, rgba(56,28,16,0) 100%)',
+              }}
+            />
+            <img
+              src={targetBowlSrc}
+              alt="Prep holding bowl"
+              referrerPolicy="no-referrer"
+              draggable={false}
+              className="w-full h-full object-contain drop-shadow-[0_8px_6px_rgba(82,30,26,0.18)]"
+            />
+            <div
+              className="pointer-events-none absolute inset-0 flex flex-wrap items-center justify-center content-center -mt-2 px-5"
+              style={{ clipPath: 'ellipse(39% 34% at 50% 45%)' }}
+            >
+              {preppedItems.map((p) => (
+                <div key={p.instanceId} className="relative anim-slice -m-2 drop-shadow">
+                  <IngredientArt id={p.id} state="chopped" size={48} />
+                  <PaintedIcon
+                    name="sparkles"
+                    size={13}
+                    className="absolute -top-0.5 -right-0.5"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

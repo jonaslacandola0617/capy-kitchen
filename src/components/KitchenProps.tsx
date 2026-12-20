@@ -1,5 +1,5 @@
 import React from 'react';
-import { ASSETS } from '../game/assets';
+import { ASSETS, PROPS_ASSETS } from '../game/assets';
 import type { IngredientId, Recipe } from '../game/types';
 import { IngredientArt } from './IngredientArt';
 import {
@@ -8,7 +8,6 @@ import {
   PROPS_RECTS,
 } from './PaintedUI';
 import { SpriteCrop } from './SpriteCrop';
-import { TransparentImg } from './TransparentImg';
 
 export const KnifeArt: React.FC<{ size?: number; className?: string }> = ({
   size = 132,
@@ -32,21 +31,18 @@ export const OilBottleArt: React.FC<{ size?: number; pouring?: boolean; classNam
   pouring = false,
   className = '',
 }) => (
-  <SpriteCrop
-    src={ASSETS.kitchenToolsGrid}
-    cols={2}
-    rows={2}
-    col={1}
-    row={0}
-    insetPct={0.04}
-    alt="Golden Oil Bottle"
+  <img
+    src={PROPS_ASSETS.oilCruet}
+    alt="Matte Cooking Oil Cruet"
+    referrerPolicy="no-referrer"
+    draggable={false}
     style={{
       width: size,
       height: size,
-      transform: pouring ? 'rotate(-52deg)' : undefined,
+      transform: pouring ? 'rotate(-48deg)' : undefined,
       transition: 'transform 260ms cubic-bezier(0.16, 1, 0.3, 1)',
     }}
-    className={`object-contain ${className}`}
+    className={`object-contain select-none ${className}`}
   />
 );
 
@@ -67,27 +63,75 @@ export const SpatulaArt: React.FC<{ size?: number; className?: string }> = ({
   />
 );
 
-export const CompostBinArt: React.FC<{ size?: number; happy?: boolean; className?: string }> = ({
-  size = 152,
-  happy = false,
-  className = '',
-}) => (
-  <SpriteCrop
-    src={ASSETS.kitchenToolsGrid}
-    cols={2}
-    rows={2}
-    col={1}
-    row={1}
-    insetPct={0.04}
-    alt="Compost Bin"
+export const CompostBinArt: React.FC<{
+  size?: number;
+  happy?: boolean;
+  lidOpen?: boolean;
+  lidSnap?: boolean;
+  className?: string;
+}> = ({ size = 152, happy = false, lidOpen = false, lidSnap = false, className = '' }) => (
+  <div
+    className={`relative inline-flex items-center justify-center shrink-0 ${className}`}
     style={{
       width: size,
       height: size,
-      transform: happy ? 'scale(1.08) rotate(-4deg)' : undefined,
+      transform: happy ? 'scale(1.06)' : undefined,
       transition: 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1)',
     }}
-    className={`object-contain ${className}`}
-  />
+  >
+    {/* Hinged pastel-sage matte lid seated cleanly over the face-free scrap bin rim */}
+    <svg
+      viewBox="0 0 120 40"
+      aria-hidden="true"
+      className={`pointer-events-none absolute left-[17%] top-[4%] w-[66%] h-auto z-20 origin-[16%_80%] transition-transform duration-200 ${
+        lidSnap ? 'anim-bin-lid-snap' : ''
+      }`}
+      style={{
+        transform: lidOpen
+          ? 'rotate(-34deg) translateY(-10px)'
+          : !lidSnap
+          ? 'rotate(0deg) translateY(0)'
+          : undefined,
+      }}
+    >
+      <rect
+        x="48"
+        y="4"
+        width="24"
+        height="11"
+        rx="5"
+        fill="#CFE3B6"
+        stroke="#521E1A"
+        strokeWidth="4"
+      />
+      <rect
+        x="8"
+        y="12"
+        width="104"
+        height="18"
+        rx="9"
+        fill="#B5D49A"
+        stroke="#521E1A"
+        strokeWidth="4.2"
+      />
+      <path
+        d="M18 17 L96 17"
+        stroke="#EAF6DD"
+        strokeWidth="3"
+        strokeLinecap="round"
+        opacity="0.7"
+      />
+    </svg>
+
+    <img
+      src={PROPS_ASSETS.scrapBin}
+      alt="Countertop Scrap Bin"
+      referrerPolicy="no-referrer"
+      draggable={false}
+      style={{ width: size, height: size }}
+      className="object-contain select-none mt-2"
+    />
+  </div>
 );
 
 /**
@@ -173,9 +217,11 @@ export const RecipeCardPreview: React.FC<{
         <PaintedFinishedDish recipe={recipe} size={size} />
       ) : (
         <>
-          <TransparentImg
-            src={ASSETS.servingPlate}
+          <img
+            src={recipe.plateStyle === 'bento' ? ASSETS.bentoBox : ASSETS.servingPlate}
             alt=""
+            referrerPolicy="no-referrer"
+            draggable={false}
             className="pointer-events-none absolute inset-0 w-full h-full object-contain"
           />
           <div className="relative z-10 flex items-center justify-center">

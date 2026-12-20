@@ -63,7 +63,7 @@ test('Sunny Egg Rice builds unified real-world steps (no separate trash step) an
   assert.equal(INGREDIENTS.rice.prepAction, 'none');
 
   const carrots = s.items.filter((i) => i.id === 'carrot');
-  assert.equal(carrots.length, 3);
+  assert.equal(carrots.length, 1);
 
   for (const c of carrots) {
     const r = pickIngredient(s, c.instanceId);
@@ -102,35 +102,28 @@ test('Sunny Egg Rice builds unified real-world steps (no separate trash step) an
   s = advanceStep(shellRes.state);
   assert.equal(s.step, 'chop');
 
-  // Cut ONE carrot at a time: whole -> midcut -> chopped -> scrap binned -> prep dish!
+  // Cut carrot once: whole -> midcut -> chopped -> scrap binned -> prep dish!
   s = placeKnifeOnBoard(s).state;
-  for (let i = 0; i < carrots.length; i++) {
-    const active = getActiveChopItem(s)!;
-    assert.equal(active.instanceId, carrots[i].instanceId);
+  const active = getActiveChopItem(s)!;
+  assert.equal(active.instanceId, carrots[0].instanceId);
 
-    // Chopping a non-active carrot is blocked
-    if (i === 0) {
-      assert.equal(chopIngredient(s, carrots[1].instanceId).changed, false);
-    }
+  s = chopIngredient(s, active.instanceId).state; // midcut
+  const fin = chopIngredient(s, active.instanceId); // chopped
+  assert.equal(fin.itemFinished, true);
+  assert.equal(fin.stepCleared, false);
+  s = fin.state;
 
-    s = chopIngredient(s, active.instanceId).state; // midcut
-    const fin = chopIngredient(s, active.instanceId); // chopped
-    assert.equal(fin.itemFinished, true);
-    assert.equal(fin.stepCleared, false);
-    s = fin.state;
+  // Bin carrot top scrap in same chop scene
+  const sc = clearScrapInPlace(s, active.instanceId);
+  assert.equal(sc.changed, true);
+  assert.equal(sc.stepCleared, false);
+  s = sc.state;
 
-    // Bin carrot top scrap in same chop scene
-    const sc = clearScrapInPlace(s, active.instanceId);
-    assert.equal(sc.changed, true);
-    assert.equal(sc.stepCleared, false);
-    s = sc.state;
-
-    // Move cut pieces into prep dish
-    const pr = placePrepItem(s, active.instanceId);
-    assert.equal(pr.changed, true);
-    assert.equal(pr.stepCleared, i === carrots.length - 1);
-    s = pr.state;
-  }
+  // Move cut pieces into prep dish
+  const pr = placePrepItem(s, active.instanceId);
+  assert.equal(pr.changed, true);
+  assert.equal(pr.stepCleared, true);
+  s = pr.state;
 
   s = advanceStep(s);
   assert.equal(s.step, 'stove');
@@ -158,15 +151,16 @@ test('Sunny Egg Rice builds unified real-world steps (no separate trash step) an
   assert.equal(s.completed, true);
 });
 
-test('Cozy Bento Box only washes starfruit and creates zero fake starfruit scraps', () => {
+test('Cozy Bento Box uses single-item prep, only washes starfruit, and creates zero fake starfruit scraps', () => {
   const recipe = RECIPES[0];
   const steps = buildRecipeSteps(recipe);
   assert.equal(steps.includes('trash'), false);
+  assert.equal(recipe.plateStyle, 'bento');
   assert.equal(INGREDIENTS.starfruit.hasScrap, false);
   const s = createCookingSession(recipe);
   const toWash = s.items.filter((i) => !i.washed);
   assert.ok(toWash.every((i) => i.id === 'starfruit'));
-  assert.equal(toWash.length, 3);
+  assert.equal(toWash.length, 1);
   assert.equal(s.items.filter((i) => i.id === 'rice')[0].picked, true);
   assert.equal(s.items.filter((i) => i.id === 'salmon')[0].picked, true);
   assert.equal(s.items.filter((i) => i.id === 'sausage')[0].picked, true);
@@ -211,6 +205,7 @@ test('Phase 3: faucet toggles ON/OFF, wash scrubs incrementally + sorts to bowl,
   const recipe = RECIPES.find((r) => r.name === 'Sunny Egg Rice')!;
   let s = createCookingSession(recipe);
   const carrots = s.items.filter((i) => i.id === 'carrot');
+  assert.equal(carrots.length, 1);
   // Move directly to wash step for focused test
   s = { ...s, step: 'wash', stepIndex: s.steps.indexOf('wash') };
 
@@ -225,6 +220,9 @@ test('Phase 3: faucet toggles ON/OFF, wash scrubs incrementally + sorts to bowl,
   assert.equal(t.state.waterOn, true);
   s = t.state;
 
+  // Cannot place unwashed carrot in clean bowl
+  assert.equal(placeCleanItem(s, carrots[0].instanceId).changed, false);
+
   // Incremental scrubbing: 0.4 -> 0.8 -> 1.0
   let w = washIngredient(s, carrots[0].instanceId, 0.4);
   assert.equal(w.cleanedNow, false);
@@ -235,23 +233,13 @@ test('Phase 3: faucet toggles ON/OFF, wash scrubs incrementally + sorts to bowl,
   assert.equal(w.cleanedNow, true);
   s = w.state;
 
-  // Cannot place unwashed carrot in clean bowl
-  assert.equal(placeCleanItem(s, carrots[1].instanceId).changed, false);
-  // Can place cleaned carrot
+  // Placing the cleaned carrot clears the sort step cleanly
   const placed0 = placeCleanItem(s, carrots[0].instanceId);
   assert.equal(placed0.changed, true);
-  assert.equal(placed0.stepCleared, false);
-  s = placed0.state;
-
-  // Finish remaining carrots and verify sort step clears
-  s = washIngredient(s, carrots[1].instanceId).state;
-  s = placeCleanItem(s, carrots[1].instanceId).state;
-  s = washIngredient(s, carrots[2].instanceId).state;
-  const placedLast = placeCleanItem(s, carrots[2].instanceId);
-  assert.equal(placedLast.stepCleared, true);
+  assert.equal(placed0.stepCleared, true);
 
   // Move to chop step: verify board placement + incremental peeling
-  s = { ...s, step: 'chop', stepIndex: s.steps.indexOf('chop'), knifeReady: true };
+  s = { ...placed0.state, step: 'chop', stepIndex: s.steps.indexOf('chop'), knifeReady: true };
   assert.equal(needsPeel('carrot'), true);
   assert.equal(needsPeel('broccoli'), false);
   const bp = placeItemOnBoard(s, carrots[0].instanceId);

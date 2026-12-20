@@ -16,7 +16,13 @@ test('recipe book contains exactly 100 unique recipes', () => {
 test('recipe #1 is Cozy Bento Box with the four hero painted ingredients', () => {
   assert.equal(RECIPES[0].id, 1);
   assert.equal(RECIPES[0].name, 'Cozy Bento Box');
+  assert.equal(RECIPES[0].plateStyle, 'bento');
   assert.deepEqual(RECIPES[0].ingredients, ['rice', 'salmon', 'sausage', 'starfruit']);
+});
+
+test('recipe #3 is Salmon Onigiri with nori and cucumber (no lettuce)', () => {
+  assert.equal(RECIPES[2].name, 'Salmon Onigiri');
+  assert.deepEqual(RECIPES[2].ingredients, ['rice', 'salmon', 'nori', 'cucumber']);
 });
 
 test('all recipes reference valid chapters and valid ingredients', () => {

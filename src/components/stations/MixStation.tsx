@@ -8,10 +8,7 @@ import { type DragPoint, usePointerDrag } from '../../hooks/usePointerDrag';
 import { DraggableProp } from '../DraggableProp';
 import { HelperHand } from '../HelperHand';
 import { IngredientArt } from '../IngredientArt';
-import {
-  PaintedGuideRing,
-  PaintedProgressBar,
-} from '../PaintedUI';
+import { PaintedProgressBar } from '../PaintedUI';
 import { ParticleLayer, type ParticleLayerHandle } from '../ParticleLayer';
 
 const BOWL_CYCLE = [
@@ -189,15 +186,20 @@ export const MixStation: React.FC<MixStationProps> = ({
         }`}
         aria-label="Ceramic Mixing Bowl"
       >
-        {bowlGlow && (
-          <PaintedGuideRing className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)]" />
-        )}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-[3%] left-[14%] right-[14%] h-[18%] rounded-full"
+          style={{
+            background:
+              'radial-gradient(ellipse closest-side at 50% 50%, rgba(56,28,16,0.34) 0%, rgba(56,28,16,0) 100%)',
+          }}
+        />
         <img
           src={PROPS_ASSETS.mixingBowl}
           alt="Ceramic mixing bowl"
           referrerPolicy="no-referrer"
           draggable={false}
-          className="pointer-events-none absolute inset-0 w-full h-full object-contain drop-shadow-[0_14px_12px_rgba(82,30,26,0.26)]"
+          className="pointer-events-none absolute inset-0 w-full h-full object-contain drop-shadow-[0_10px_8px_rgba(82,30,26,0.2)]"
         />
         <div
           className="pointer-events-none relative z-10 -mt-6 w-[62%] h-[46%] flex flex-wrap items-center justify-center content-center"

@@ -1,21 +1,20 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ASSETS, UI_ASSETS } from '../game/assets';
-import type { Recipe } from '../game/types';
+import { buildCuratedPlateItems } from '../game/plateLayout';
+import type { FinishedPlateSnapshot, Recipe } from '../game/types';
 import { ChefCapybara } from './ChefCapybara';
-import { IngredientArt } from './IngredientArt';
+import { FinishedPlateCanvas } from './FinishedPlateCanvas';
 import {
-  getFinishedDishCell,
   PaintedBadge,
   PaintedBanner,
   PaintedButton,
-  PaintedFinishedDish,
   PaintedIcon,
   type PaintedIconName,
 } from './PaintedUI';
-import { TransparentImg } from './TransparentImg';
 
 interface CelebrationModalProps {
   recipe: Recipe;
+  finishedPlate?: FinishedPlateSnapshot | null;
   isNewlyUnlocked: boolean;
   completedCount: number;
   hasNextRecipe: boolean;
@@ -26,14 +25,25 @@ interface CelebrationModalProps {
 
 const CONFETTI_STICKERS: PaintedIconName[] = ['heart', 'star', 'sparkles'];
 
+function buildFallbackSnapshot(recipe: Recipe): FinishedPlateSnapshot {
+  const items = buildCuratedPlateItems(
+    recipe.ingredients.map((id, idx) => ({ instanceId: `${id}-${idx}`, id })),
+    recipe.plateStyle
+  );
+  return { items, drizzleStrokes: [], seasoningSpecks: [] };
+}
+
 /**
- * Phase 4 responsive Celebration Modal:
- * Locks `dining_capy_bg` in a true 16:9 image-matched stage box so the finished dish
- * plate stays pinned squarely on the pink gingham tablecloth across phone, tablet,
- * and desktop aspect ratios.
+ * Fix Pass A Celebration Modal:
+ * Displays the ACTUAL finished dish (exact placed positions + ellipse-clipped
+ * glossy sauce drizzle + clipped seasoning specks) pinned squarely on the pink
+ * gingham tablecloth inside the locked 16:9 dining_capy_bg container, paired
+ * with a pastel starburst pop behind animated happy/munching Chef Capybara,
+ * 3-star sparkle badge, and smooth card slide-in.
  */
 export const CelebrationModal: React.FC<CelebrationModalProps> = ({
   recipe,
+  finishedPlate,
   isNewlyUnlocked,
   completedCount,
   hasNextRecipe,
@@ -41,11 +51,20 @@ export const CelebrationModal: React.FC<CelebrationModalProps> = ({
   onOpenBook,
   onReplay,
 }) => {
-  const hasPaintedDish = getFinishedDishCell(recipe) !== null;
+  const [munchToggle, setMunchToggle] = useState(true);
+  useEffect(() => {
+    const id = window.setInterval(() => setMunchToggle((v) => !v), 950);
+    return () => clearInterval(id);
+  }, []);
+
+  const dishSnapshot =
+    finishedPlate && finishedPlate.items.length > 0
+      ? finishedPlate
+      : buildFallbackSnapshot(recipe);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-between overflow-hidden bg-[#2E1812] p-3 sm:p-5"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-between overflow-hidden bg-[#2E1812] safe-stage-pad"
       role="dialog"
       aria-modal="true"
       aria-label={`Finished cooking ${recipe.name}`}
@@ -65,6 +84,23 @@ export const CelebrationModal: React.FC<CelebrationModalProps> = ({
           draggable={false}
         />
 
+        {/* Soft pastel starburst pop radiating behind Chef Capybara */}
+        <svg
+          viewBox="0 0 240 240"
+          className="pointer-events-none absolute left-[46.5%] top-[44%] w-[min(36vw,44vh,340px)] h-[min(36vw,44vh,340px)] -translate-x-1/2 -translate-y-1/2 opacity-80 anim-starburst"
+          aria-hidden="true"
+        >
+          {Array.from({ length: 12 }).map((_, i) => (
+            <polygon
+              key={i}
+              points="120,120 108,8 132,8"
+              fill={i % 2 === 0 ? '#FFE994' : '#FFD1DF'}
+              opacity={0.48}
+              transform={`rotate(${i * 30} 120 120)`}
+            />
+          ))}
+        </svg>
+
         {/* Floating heart & sparkle stickers gently bouncing near Chef Capybara */}
         <img
           src={UI_ASSETS.iconHeart}
@@ -82,7 +118,7 @@ export const CelebrationModal: React.FC<CelebrationModalProps> = ({
           style={{ animationDelay: '0.6s' }}
         />
 
-        {/* Finished meal pinned strictly relative to the 16:9 dining_capy_bg tablecloth! */}
+        {/* REAL finished dish pinned squarely on the pink gingham tablecloth */}
         <div
           className="pointer-events-none absolute anim-sticker"
           style={{
@@ -91,35 +127,23 @@ export const CelebrationModal: React.FC<CelebrationModalProps> = ({
             transform: 'translate(-50%, -50%)',
           }}
         >
-          <div className="relative flex items-center justify-center w-[min(22vw,28vh,236px)] aspect-[1.12/1] drop-shadow-[0_12px_10px_rgba(82,30,26,0.3)] [&>img]:!w-full [&>img]:!h-full">
-            {hasPaintedDish ? (
-              <PaintedFinishedDish recipe={recipe} size={236} />
-            ) : (
-              <div className="relative w-full h-full flex items-center justify-center">
-                <TransparentImg
-                  src={ASSETS.servingPlate}
-                  alt=""
-                  className="pointer-events-none absolute inset-0 w-full h-full object-contain"
-                />
-                <div className="relative z-10 flex flex-wrap items-center justify-center max-w-[74%] -mt-2">
-                  {recipe.ingredients.map((ingId, idx) => (
-                    <div key={ingId + idx} className="-m-2.5 drop-shadow">
-                      <IngredientArt id={ingId} size={62} state="cooked" />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+          <div className="relative flex items-center justify-center w-[min(23vw,29vh,240px)] aspect-square">
+            <FinishedPlateCanvas
+              snapshot={dishSnapshot}
+              plateStyle={recipe.plateStyle}
+              itemSize={recipe.plateStyle === 'bento' ? 44 : 52}
+              alt={recipe.name}
+            />
             <PaintedIcon
               name="sparkles"
-              size={34}
-              className="absolute -top-3 -left-2 drop-shadow anim-float"
+              size={32}
+              className="absolute -top-2 -left-1 drop-shadow anim-float z-50"
             />
           </div>
         </div>
       </div>
 
-      {/* Matte painted sticker confetti (hearts, stars, sparkles) */}
+      {/* Matte painted sticker confetti */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-10" aria-hidden="true">
         {Array.from({ length: 12 }).map((_, i) => (
           <div
@@ -139,24 +163,28 @@ export const CelebrationModal: React.FC<CelebrationModalProps> = ({
         ))}
       </div>
 
-      {/* Painted celebration ribbon header with animated munching Chef Capybara badge */}
-      <div className="relative z-20 flex items-center justify-center gap-2 sm:gap-4">
+      {/* Smooth slide-in celebration banner with 3-star sparkle badge & happy/munching Capybara */}
+      <div className="relative z-20 flex items-center justify-center gap-2 sm:gap-4 anim-card-slide">
         <PaintedBanner
           variant="ribbon"
-          className="px-4 sm:px-6 [@media(max-height:460px)]:px-3 anim-sticker"
+          className="px-4 sm:px-6 [@media(max-height:460px)]:px-3"
         >
           <div className="text-center">
+            <div className="flex items-center justify-center gap-1 mb-0.5">
+              <PaintedIcon name="star" size={20} />
+              <PaintedIcon name="star" size={25} />
+              <PaintedIcon name="star" size={20} />
+            </div>
             <p className="font-[var(--font-display)] text-[11px] sm:text-xs font-bold text-[#C95E36]">
               {isNewlyUnlocked ? 'New Recipe Unlocked' : 'Yummy Again'} · {completedCount}/100 Cooked
             </p>
-            <h2 className="font-[var(--font-display)] text-lg sm:text-3xl [@media(max-height:460px)]:text-lg font-bold text-[#521E1A] leading-tight flex items-center justify-center gap-2">
-              <PaintedIcon name="star" size={26} />
-              <span>{recipe.name}!</span>
+            <h2 className="font-[var(--font-display)] text-lg sm:text-3xl [@media(max-height:460px)]:text-lg font-bold text-[#521E1A] leading-tight">
+              {recipe.name}!
             </h2>
           </div>
         </PaintedBanner>
         <PaintedBadge variant="avatar" className="hidden sm:flex shrink-0 w-24 h-24 p-2">
-          <ChefCapybara mood="munch" size={76} />
+          <ChefCapybara mood={munchToggle ? 'munch' : 'happy'} size={76} />
         </PaintedBadge>
       </div>
 

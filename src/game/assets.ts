@@ -7,9 +7,10 @@ export const ASSETS = {
   diningCapyBg: '/src/assets/images/dining_capy_bg_1797778637654.jpg',
   recipeBookBg: '/src/assets/images/recipe_book_bg_1797777452595.jpg',
 
-  // Individual painted props (white BG stripped via TransparentImg)
-  woodenBoard: '/src/assets/images/wooden_board_prop_1797777451906.jpg',
-  servingPlate: '/src/assets/images/serving_plate_prop_1797778639616.jpg',
+  // Individual painted props (true RGBA transparent PNGs)
+  woodenBoard: '/assets/props/wooden_board.png',
+  servingPlate: '/assets/props/serving_plate.png',
+  bentoBox: '/assets/props/bento_box.png',
 
   // Painted sprite sheets (sliced & alpha-cut via SpriteCrop)
   kitchenToolsGrid: '/src/assets/images/kitchen_tools_grid_1797778637929.jpg',
@@ -107,6 +108,10 @@ export const PROPS_ASSETS = {
   fxOilPuddle: '/assets/props/fx_oil_puddle.png',
   fxSteamCurl: '/assets/props/fx_steam_curl.png',
   fxSeasoning: '/assets/props/fx_seasoning.png',
+  // Pass C cohesive face-free matte props & garden shrub
+  scrapBin: '/assets/props/scrap_bin.png',
+  oilCruet: '/assets/props/oil_cruet.png',
+  fruitShrub: '/assets/props/fruit_shrub.png',
 } as const;
 
 export const CHARACTER_ASSETS = {
@@ -137,5 +142,8 @@ export const INGREDIENT_ASSETS = {
   scrapPotato: '/assets/ingredients/scrap_potato.png',
   scrapOnion: '/assets/ingredients/scrap_onion.png',
   starfruitClean: '/assets/ingredients/starfruit_clean.png',
+  // Pass C raw cracked egg in warm cream bowl + nori seaweed sheet
+  eggRawBowl: '/assets/ingredients/egg_raw_bowl.png',
+  nori: '/assets/ingredients/nori.png',
 } as const;
 

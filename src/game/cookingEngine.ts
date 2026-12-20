@@ -61,7 +61,7 @@ export const STEP_META: Record<
     label: 'Toss Scraps',
     shortLabel: 'Toss',
     verb: 'Toss scraps in the green bin!',
-    helperLine: 'Drag each scrap into the smiling green bin!',
+    helperLine: 'Drag each scrap into the scrap bin!',
   },
   chop: {
     label: 'Chop & Prep',
@@ -128,44 +128,40 @@ export function buildRecipeSteps(recipe: Recipe): CookingStepId[] {
 
 /**
  * Builds physical draggable item instances for the recipe.
- * When a recipe only has ONE washable garden vegetable (e.g. Cozy Bento Box's
- * starfruit or Sunny Egg Rice's carrot), lays out 3 actual individual items!
+ * Each distinct ingredient is prepared ONCE for snappy, varied Cookingo-style pacing
+ * (no repeating 3 identical carrots or 3 identical starfruits back-to-back!).
  */
 export function buildRecipeItems(recipe: Recipe): StepItemState[] {
-  const washableIds = recipe.ingredients.filter((id) => INGREDIENTS[id].needsWash);
-  const expandSingleWashable = washableIds.length === 1;
   const out: StepItemState[] = [];
 
-  for (const id of recipe.ingredients) {
+  for (let i = 0; i < recipe.ingredients.length; i++) {
+    const id = recipe.ingredients[i];
     const def = INGREDIENTS[id];
-    const count = expandSingleWashable && def.needsWash ? 3 : 1;
-    for (let i = 0; i < count; i++) {
-      out.push({
-        instanceId: `${id}-${i}`,
-        id,
-        picked: def.source === 'pantry',
-        washed: !def.needsWash,
-        washProgress: def.needsWash ? 0 : 1,
-        washPlaced: !def.needsWash,
-        boardPlaced: false,
-        peelProgress: needsPeel(id) ? 0 : 1,
-        peeled: !needsPeel(id),
-        crackProgress: def.prepAction === 'crack' ? 0 : 2,
-        cracked: def.prepAction !== 'crack',
-        trashed: !def.hasScrap,
-        chopsDone: def.prepAction === 'chop' ? 0 : def.chopsNeeded,
-        chopsNeeded: def.chopsNeeded,
-        prepPlaced: def.prepAction !== 'chop',
-        scrapCleared: !def.hasScrap,
-        addedToPan: false,
-        cooked: false,
-        cookProgress: 0,
-        flipped: false,
-        seasoned: false,
-        scooped: false,
-        plated: false,
-      });
-    }
+    out.push({
+      instanceId: `${id}-0`,
+      id,
+      picked: def.source === 'pantry',
+      washed: !def.needsWash,
+      washProgress: def.needsWash ? 0 : 1,
+      washPlaced: !def.needsWash,
+      boardPlaced: false,
+      peelProgress: needsPeel(id) ? 0 : 1,
+      peeled: !needsPeel(id),
+      crackProgress: def.prepAction === 'crack' ? 0 : 2,
+      cracked: def.prepAction !== 'crack',
+      trashed: !def.hasScrap,
+      chopsDone: def.prepAction === 'chop' ? 0 : def.chopsNeeded,
+      chopsNeeded: def.chopsNeeded,
+      prepPlaced: def.prepAction !== 'chop',
+      scrapCleared: !def.hasScrap,
+      addedToPan: false,
+      cooked: false,
+      cookProgress: 0,
+      flipped: false,
+      seasoned: false,
+      scooped: false,
+      plated: false,
+    });
   }
 
   return out;
@@ -185,7 +181,7 @@ export function createInitialProgress(): SavedProgress {
     unlockedUpTo: 1,
     muted: false,
     musicOn: true,
-    voiceOn: true,
+    voiceOn: false,
     totalStars: 0,
   };
 }
@@ -218,7 +214,7 @@ export function loadProgress(storage?: Pick<Storage, 'getItem'>): SavedProgress 
       unlockedUpTo,
       muted: Boolean(parsed.muted),
       musicOn: parsed.musicOn !== false,
-      voiceOn: parsed.voiceOn !== false,
+      voiceOn: parsed.voiceOn === true,
       totalStars:
         typeof parsed.totalStars === 'number'
           ? parsed.totalStars

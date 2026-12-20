@@ -8,7 +8,13 @@ import {
   saveProgress,
 } from './game/cookingEngine';
 import { getRecipeById, RECIPES } from './game/recipes';
-import type { CookingSessionState, Recipe, SavedProgress, ScreenMode } from './game/types';
+import type {
+  CookingSessionState,
+  FinishedPlateSnapshot,
+  Recipe,
+  SavedProgress,
+  ScreenMode,
+} from './game/types';
 import { CelebrationModal } from './components/CelebrationModal';
 import { CookingStage } from './components/CookingStage';
 import { FullscreenButton } from './components/FullscreenButton';
@@ -19,6 +25,7 @@ import {
   PaintedIcon,
 } from './components/PaintedUI';
 import { RecipeBook } from './components/RecipeBook';
+import { RotateOverlay } from './components/RotateOverlay';
 import { TitleEmblem } from './components/TitleEmblem';
 
 export default function App() {
@@ -27,6 +34,7 @@ export default function App() {
   const [session, setSession] = useState<CookingSessionState>(() =>
     createCookingSession(RECIPES[0])
   );
+  const [finishedPlate, setFinishedPlate] = useState<FinishedPlateSnapshot | null>(null);
   const [newlyUnlocked, setNewlyUnlocked] = useState(false);
 
   useEffect(() => {
@@ -42,14 +50,16 @@ export default function App() {
 
   const startRecipe = useCallback((recipe: Recipe) => {
     audio.unlock();
+    audio.stopAllLoops();
     const fresh = createCookingSession(recipe);
     setSession(fresh);
+    setFinishedPlate(null);
     setNewlyUnlocked(false);
     setScreen('playing');
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
-    audio.speak(fresh.lastPhraseSpoken, { chirp: 'happy' });
+    audio.capyChirp('happy');
   }, []);
 
   useEffect(() => {
@@ -93,15 +103,38 @@ export default function App() {
     });
   };
 
-  const handleComplete = useCallback((finalState: CookingSessionState) => {
+  const handleToggleVoice = () => {
+    audio.unlock();
     setProgress((prev) => {
-      const res = markRecipeCompleted(prev, finalState.recipe.id);
-      setNewlyUnlocked(res.isNewlyUnlocked);
-      saveProgress(res.progress);
-      return res.progress;
+      const next = { ...prev, voiceOn: !prev.voiceOn };
+      saveProgress(next);
+      return next;
     });
-    setScreen('complete');
+  };
+
+  const handleGoHome = useCallback(() => {
+    audio.stopAllLoops();
+    setScreen('title');
   }, []);
+
+  const handleOpenBook = useCallback(() => {
+    audio.stopAllLoops();
+    setScreen('book');
+  }, []);
+
+  const handleComplete = useCallback(
+    (finalState: CookingSessionState, snapshot?: FinishedPlateSnapshot) => {
+      if (snapshot) setFinishedPlate(snapshot);
+      setProgress((prev) => {
+        const res = markRecipeCompleted(prev, finalState.recipe.id);
+        setNewlyUnlocked(res.isNewlyUnlocked);
+        saveProgress(res.progress);
+        return res.progress;
+      });
+      setScreen('complete');
+    },
+    []
+  );
 
   const handleNextRecipe = () => {
     const nextId = Math.min(100, session.recipe.id + 1);
@@ -111,9 +144,11 @@ export default function App() {
   const recommendedRecipe = getRecipeById(progress.unlockedUpTo || 1);
 
   return (
-    <div className="w-full h-full overflow-hidden">
+    <div className="w-full h-dvh overflow-hidden touch-none select-none">
+      <RotateOverlay />
+
       {screen === 'title' && (
-        <div className="relative w-full h-full flex flex-col items-center justify-between overflow-hidden px-4 py-3 sm:py-5">
+        <div className="relative w-full h-dvh flex flex-col items-center justify-between overflow-hidden safe-stage-pad">
           <img
             src={ASSETS.titleKitchenBg}
             alt=""
@@ -167,8 +202,7 @@ export default function App() {
                 onClick={() => {
                   audio.unlock();
                   audio.playPageFlip();
-                  setScreen('book');
-                  audio.speak('Open the recipe book!', { chirp: 'happy' });
+                  handleOpenBook();
                 }}
                 className="min-w-[228px] sm:min-w-[260px] h-16 sm:h-[72px] text-xl sm:text-2xl"
               >
@@ -186,7 +220,7 @@ export default function App() {
         <RecipeBook
           progress={progress}
           onSelectRecipe={startRecipe}
-          onBackTitle={() => setScreen('title')}
+          onBackTitle={handleGoHome}
           onToggleMute={handleToggleMute}
         />
       )}
@@ -197,19 +231,23 @@ export default function App() {
           progress={progress}
           onUpdateSession={setSession}
           onComplete={handleComplete}
-          onOpenBook={() => setScreen('book')}
+          onGoHome={handleGoHome}
+          onOpenBook={handleOpenBook}
           onToggleMute={handleToggleMute}
+          onToggleMusic={handleToggleMusic}
+          onToggleVoice={handleToggleVoice}
         />
       )}
 
       {screen === 'complete' && (
         <CelebrationModal
           recipe={session.recipe}
+          finishedPlate={finishedPlate}
           isNewlyUnlocked={newlyUnlocked}
           completedCount={progress.completedIds.length}
           hasNextRecipe={session.recipe.id < 100}
           onNextRecipe={handleNextRecipe}
-          onOpenBook={() => setScreen('book')}
+          onOpenBook={handleOpenBook}
           onReplay={() => startRecipe(session.recipe)}
         />
       )}

@@ -233,19 +233,16 @@ export const PaintedTag: React.FC<{
 );
 
 /**
- * Hand-drawn matte yellow dashed guide ring (pre-cut transparent PNG).
+ * Subtle warm-cocoa focus cue (no harsh flat yellow glow halo).
  */
 export const PaintedGuideRing: React.FC<{
   className?: string;
   size?: number;
 }> = ({ className = '', size }) => (
-  <img
-    src={UI_ASSETS.guideRing}
-    alt=""
-    referrerPolicy="no-referrer"
-    draggable={false}
+  <span
+    aria-hidden="true"
     style={size ? { width: size, height: size } : undefined}
-    className={`pointer-events-none object-contain anim-helper-pulse select-none ${className}`}
+    className={`pointer-events-none rounded-full border-2 border-dashed border-[#FFF7EA]/75 shadow-[0_0_0_2px_rgba(82,30,26,0.18)] opacity-60 anim-target-pulse select-none ${className}`}
   />
 );
 
