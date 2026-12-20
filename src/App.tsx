@@ -8,6 +8,7 @@ import {
   saveProgress,
 } from './game/cookingEngine';
 import { getRecipeById, RECIPES } from './game/recipes';
+import { cookedToday, loadStreak, recordCook, type StreakState } from './game/streak';
 import type {
   CookingSessionState,
   FinishedPlateSnapshot,
@@ -36,6 +37,7 @@ export default function App() {
   );
   const [finishedPlate, setFinishedPlate] = useState<FinishedPlateSnapshot | null>(null);
   const [newlyUnlocked, setNewlyUnlocked] = useState(false);
+  const [streak, setStreak] = useState<StreakState>(() => loadStreak());
 
   useEffect(() => {
     audio.setMuted(progress.muted);
@@ -125,15 +127,14 @@ export default function App() {
   const handleComplete = useCallback(
     (finalState: CookingSessionState, snapshot?: FinishedPlateSnapshot) => {
       if (snapshot) setFinishedPlate(snapshot);
-      setProgress((prev) => {
-        const res = markRecipeCompleted(prev, finalState.recipe.id);
-        setNewlyUnlocked(res.isNewlyUnlocked);
-        saveProgress(res.progress);
-        return res.progress;
-      });
+      const res = markRecipeCompleted(progress, finalState.recipe.id);
+      setNewlyUnlocked(res.isNewlyUnlocked);
+      saveProgress(res.progress);
+      setProgress(res.progress);
+      setStreak(recordCook());
       setScreen('complete');
     },
-    []
+    [progress]
   );
 
   const handleNextRecipe = () => {
@@ -142,6 +143,8 @@ export default function App() {
   };
 
   const recommendedRecipe = getRecipeById(progress.unlockedUpTo || 1);
+  const isReturningPlayer = progress.completedIds.length > 0;
+  const doneToday = cookedToday(streak);
 
   return (
     <div className="w-full h-dvh overflow-hidden touch-none select-none">
@@ -157,10 +160,21 @@ export default function App() {
           />
 
           <header className="relative z-10 w-full max-w-[1280px] flex items-center justify-between">
-            <PaintedBanner className="font-[var(--font-display)] text-sm sm:text-base font-bold text-[#521E1A] tabular-nums">
-              <PaintedIcon name="star" size={20} className="mr-1.5" />
-              <span>{progress.completedIds.length} / 100</span>
-            </PaintedBanner>
+            <div className="flex items-center">
+              <PaintedBanner className="font-[var(--font-display)] text-sm sm:text-base font-bold text-[#521E1A] tabular-nums">
+                <PaintedIcon name="star" size={20} className="mr-1.5" />
+                <span>{progress.completedIds.length} / 100</span>
+              </PaintedBanner>
+              {streak.streak > 0 && (
+                <PaintedBanner
+                  className="ml-2 font-[var(--font-display)] text-sm sm:text-base font-bold text-[#521E1A] tabular-nums"
+                  aria-label={`${streak.streak} day cooking streak`}
+                >
+                  <PaintedIcon name="heart" size={20} className="mr-1.5" />
+                  <span>{streak.streak} {streak.streak === 1 ? 'day' : 'days'}</span>
+                </PaintedBanner>
+              )}
+            </div>
 
             <div className="flex items-center gap-2">
               <PaintedButton
@@ -171,6 +185,15 @@ export default function App() {
               >
                 <PaintedIcon name="music" size={18} />
                 <span>{progress.musicOn ? 'Music' : 'Muted'}</span>
+              </PaintedButton>
+              <PaintedButton
+                variant={progress.voiceOn ? 'butter' : 'cream'}
+                onClick={handleToggleVoice}
+                className="min-w-[104px] h-11 text-sm"
+                aria-label={progress.voiceOn ? 'Turn word voice off' : 'Turn word voice on'}
+              >
+                <PaintedIcon name="sparkles" size={18} />
+                <span>{progress.voiceOn ? 'Words' : 'Quiet'}</span>
               </PaintedButton>
               <PaintedCircleButton
                 onClick={handleToggleMute}
@@ -194,7 +217,7 @@ export default function App() {
                 className="min-w-[208px] sm:min-w-[236px] h-16 sm:h-[72px] text-xl sm:text-2xl"
               >
                 <PaintedIcon name="play" size={26} />
-                <span>Play</span>
+                <span>{isReturningPlayer ? 'Continue' : 'Play'}</span>
               </PaintedButton>
 
               <PaintedButton
@@ -212,7 +235,16 @@ export default function App() {
             </div>
           </main>
 
-          <div className="relative z-10 h-6" aria-hidden="true" />
+          <div className="relative z-10 min-h-6 pb-2 text-center">
+            <PaintedBanner className="font-[var(--font-display)] text-sm sm:text-base font-bold text-[#521E1A]">
+              <PaintedIcon name={doneToday ? 'star' : 'book'} size={18} className="mr-1.5" />
+              <span>
+                {doneToday
+                  ? 'Yummy! You cooked today. Come back tomorrow!'
+                  : `Next up: ${recommendedRecipe.name}`}
+              </span>
+            </PaintedBanner>
+          </div>
         </div>
       )}
 
