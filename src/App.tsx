@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BookOpen, Music, Play, Star, Volume2, VolumeX } from 'lucide-react';
 import { ASSETS } from './game/assets';
 import { audio } from './game/audio';
 import {
@@ -17,6 +16,7 @@ import {
   PaintedBanner,
   PaintedButton,
   PaintedCircleButton,
+  PaintedIcon,
 } from './components/PaintedUI';
 import { RecipeBook } from './components/RecipeBook';
 import { TitleEmblem } from './components/TitleEmblem';
@@ -122,19 +122,19 @@ export default function App() {
           />
 
           <header className="relative z-10 w-full max-w-[1280px] flex items-center justify-between">
-            <PaintedBanner className="px-8 py-2.5 font-[var(--font-display)] text-sm sm:text-base font-bold text-[#521E1A] tabular-nums">
-              <Star className="w-4 h-4 sm:w-5 sm:h-5 mr-1.5 fill-[#FFE066] text-[#521E1A]" />
+            <PaintedBanner className="font-[var(--font-display)] text-sm sm:text-base font-bold text-[#521E1A] tabular-nums">
+              <PaintedIcon name="star" size={20} className="mr-1.5" />
               <span>{progress.completedIds.length} / 100</span>
             </PaintedBanner>
 
             <div className="flex items-center gap-2">
               <PaintedButton
-                variant={progress.musicOn ? 'butter' : 'pink'}
+                variant={progress.musicOn ? 'butter' : 'cream'}
                 onClick={handleToggleMusic}
-                className="w-28 h-11 text-sm"
+                className="min-w-[118px] h-11 text-sm"
                 aria-label={progress.musicOn ? 'Pause music' : 'Play cozy music'}
               >
-                <Music className="w-4 h-4" />
+                <PaintedIcon name="music" size={18} />
                 <span>{progress.musicOn ? 'Music' : 'Muted'}</span>
               </PaintedButton>
               <PaintedCircleButton
@@ -142,11 +142,7 @@ export default function App() {
                 className="w-11 h-11"
                 aria-label={progress.muted ? 'Turn sound on' : 'Mute sound'}
               >
-                {progress.muted ? (
-                  <VolumeX className="w-5 h-5" />
-                ) : (
-                  <Volume2 className="w-5 h-5" />
-                )}
+                <PaintedIcon name={progress.muted ? 'soundOff' : 'soundOn'} size={22} />
               </PaintedCircleButton>
               <FullscreenButton />
             </div>
@@ -160,9 +156,9 @@ export default function App() {
                 variant="butter"
                 data-start="true"
                 onClick={() => startRecipe(recommendedRecipe)}
-                className="w-52 sm:w-60 h-16 sm:h-[72px] text-xl sm:text-2xl"
+                className="min-w-[208px] sm:min-w-[236px] h-16 sm:h-[72px] text-xl sm:text-2xl"
               >
-                <Play className="w-6 h-6 sm:w-7 sm:h-7 fill-[#521E1A]" />
+                <PaintedIcon name="play" size={26} />
                 <span>Play</span>
               </PaintedButton>
 
@@ -174,9 +170,9 @@ export default function App() {
                   setScreen('book');
                   audio.speak('Open the recipe book!', { chirp: 'happy' });
                 }}
-                className="w-56 sm:w-64 h-16 sm:h-[72px] text-xl sm:text-2xl"
+                className="min-w-[228px] sm:min-w-[260px] h-16 sm:h-[72px] text-xl sm:text-2xl"
               >
-                <BookOpen className="w-6 h-6 stroke-[2.5]" />
+                <PaintedIcon name="book" size={28} />
                 <span>Recipe Book</span>
               </PaintedButton>
             </div>

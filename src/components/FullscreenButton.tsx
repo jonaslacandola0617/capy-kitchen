@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Maximize2, Minimize2 } from 'lucide-react';
 import { audio } from '../game/audio';
-import { PaintedCircleButton } from './PaintedUI';
+import { PaintedCircleButton, PaintedIcon } from './PaintedUI';
 
 export const FullscreenButton: React.FC<{ className?: string }> = ({
   className = '',
@@ -45,11 +44,10 @@ export const FullscreenButton: React.FC<{ className?: string }> = ({
       aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
       title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
     >
-      {isFullscreen ? (
-        <Minimize2 className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.8]" />
-      ) : (
-        <Maximize2 className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.8]" />
-      )}
+      <PaintedIcon
+        name={isFullscreen ? 'exitFullscreen' : 'fullscreen'}
+        size={22}
+      />
     </PaintedCircleButton>
   );
 };

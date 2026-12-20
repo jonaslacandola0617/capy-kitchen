@@ -1,12 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  BookOpen,
-  Check,
-  HelpCircle,
-  Sparkles,
-  Volume2,
-  VolumeX,
-} from 'lucide-react';
 import { ASSETS } from '../game/assets';
 import {
   STEP_META,
@@ -48,6 +40,7 @@ import {
 } from './KitchenProps';
 import {
   getFinishedDishCell,
+  PaintedBadge,
   PaintedBanner,
   PaintedButton,
   PaintedCircleButton,
@@ -55,9 +48,11 @@ import {
   PaintedFaucetKnob,
   PaintedFinishedDish,
   PaintedGuideRing,
+  PaintedIcon,
   PaintedNoteFrame,
   PaintedOiledSkillet,
   PaintedPrepDish,
+  PaintedProgressBar,
   PaintedWaterStream,
 } from './PaintedUI';
 import { StepIcon } from './StepIcon';
@@ -531,9 +526,10 @@ export const CookingStage: React.FC<CookingStageProps> = ({
                       aria-label="Tap cozy hen to check for fresh eggs"
                     >
                       <span className="sr-only">Tap the hen to find the egg</span>
-                      <Sparkles
-                        className="pointer-events-none absolute -top-1 right-2 w-7 h-7 text-[#FFE376] drop-shadow anim-hen-bob"
-                        aria-hidden="true"
+                      <PaintedIcon
+                        name="sparkles"
+                        size={30}
+                        className="absolute -top-1 right-2 drop-shadow anim-hen-bob"
                       />
                       {session.helperActive && session.helperTarget === 'hen' && (
                         <>
@@ -636,7 +632,11 @@ export const CookingStage: React.FC<CookingStageProps> = ({
                         className="relative anim-slice drop-shadow-[0_6px_4px_rgba(82,30,26,0.2)] w-[clamp(52px,12vh,82px)] h-[clamp(52px,12vh,82px)] flex items-center justify-center [&>img]:!w-full [&>img]:!h-full"
                       >
                         <IngredientArt id={item.id} size={80} state="clean" />
-                        <Sparkles className="absolute -top-1 -right-1 w-5 h-5 text-[#FFE376] drop-shadow" />
+                        <PaintedIcon
+                          name="sparkles"
+                          size={22}
+                          className="absolute -top-1 -right-1 drop-shadow"
+                        />
                       </div>
                     ))}
                   </div>
@@ -680,11 +680,11 @@ export const CookingStage: React.FC<CookingStageProps> = ({
                 )}
                 {bubbleBurstId && (
                   <div className="pointer-events-none flex gap-3" aria-hidden="true">
-                    <Sparkles className="w-10 h-10 text-[#FFE376] drop-shadow anim-slice" />
+                    <PaintedIcon name="sparkles" size={44} className="drop-shadow anim-slice" />
                   </div>
                 )}
                 {dirtyItems.length === 0 && (
-                  <Sparkles className="w-12 h-12 text-[#FFE376] drop-shadow anim-slice" />
+                  <PaintedIcon name="sparkles" size={50} className="drop-shadow anim-slice" />
                 )}
               </div>
 
@@ -744,7 +744,7 @@ export const CookingStage: React.FC<CookingStageProps> = ({
                 </DraggableProp>
                 {targetEgg.crackProgress >= 1 && (
                   <div className="pointer-events-none absolute -top-2 -right-2">
-                    <Sparkles className="w-8 h-8 text-[#FFE376] drop-shadow" />
+                    <PaintedIcon name="sparkles" size={34} className="drop-shadow" />
                   </div>
                 )}
                 {session.helperActive && (
@@ -1216,16 +1216,12 @@ export const CookingStage: React.FC<CookingStageProps> = ({
                   <SpatulaArt size={146} />
                 </div>
               </DraggableProp>
-              <div className="flex items-center gap-2" aria-label="Mix progress">
-                {Array.from({ length: session.stirTarget }).map((_, i) => (
-                  <span
-                    key={i}
-                    className={`w-4 h-4 rounded-full border-[2.5px] border-[#521E1A] transition-colors ${
-                      i < session.stirCount ? 'bg-[#FFE066]' : 'bg-[#FFFDF6]/80'
-                    }`}
-                  />
-                ))}
-              </div>
+              <PaintedProgressBar
+                value={session.stirTarget > 0 ? session.stirCount / session.stirTarget : 0}
+                variant={session.stirCount >= session.stirTarget ? 'sage' : 'butter'}
+                className="w-32 h-8"
+                ariaLabel="Mix progress"
+              />
               {session.helperActive && session.helperTarget === 'spatula' && (
                 <div className="absolute -top-14 left-1/2 -translate-x-1/2">
                   <HelperHand label="Mix!" />
@@ -1348,7 +1344,7 @@ export const CookingStage: React.FC<CookingStageProps> = ({
                 }`}
                 aria-label="Serve dish to Chef Capybara"
               >
-                <Sparkles className="w-6 h-6 text-[#521E1A]" />
+                <PaintedIcon name="sparkles" size={24} />
                 <span>Serve!</span>
               </PaintedButton>
               {session.helperActive && session.helperTarget === 'serve' && (
@@ -1372,62 +1368,82 @@ export const CookingStage: React.FC<CookingStageProps> = ({
         className="pointer-events-none absolute inset-0 w-full h-full object-cover"
       />
 
-      {/* Hand-drawn painted HUD header (zero CSS box-shadow pill buttons!) */}
-      <header className="pointer-events-none relative z-30 shrink-0 flex items-center justify-between gap-2 px-3 sm:px-5 pt-2 pb-1">
+      {/* Matte sticker-book HUD header — step icons + compact title plaque kept cleanly clear of the garden rail */}
+      <header className="pointer-events-none relative z-30 shrink-0 flex items-start justify-between gap-2 px-3 sm:px-5 pt-1.5 pb-0.5">
         <PaintedButton
           variant="pink"
           onClick={() => {
             audio.playPop();
             onOpenBook();
           }}
-          className="pointer-events-auto w-24 sm:w-28 h-10 sm:h-11 text-sm shrink-0"
+          className="pointer-events-auto min-w-[92px] sm:min-w-[116px] h-10 sm:h-11 text-sm shrink-0 mt-0.5"
           aria-label="Open recipe book"
         >
-          <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5]" />
+          <PaintedIcon name="book" size={20} />
           <span className="hidden sm:inline">Book</span>
         </PaintedButton>
 
-        {/* Hand-painted scalloped ribbon wrapping hand-painted step icons */}
-        <PaintedBanner className="pointer-events-auto px-7 sm:px-9 py-2 sm:py-2.5">
-          <nav aria-label="Cooking steps" className="flex items-center gap-1.5 sm:gap-2">
-            {session.steps.map((stepId, idx) => {
-              const done = idx < session.stepIndex;
-              const active = idx === session.stepIndex;
-              return (
-                <div
-                  key={stepId}
-                  title={STEP_META[stepId].label}
-                  className={`relative flex items-center justify-center rounded-full transition-transform ${
-                    active
-                      ? 'w-9 h-9 sm:w-10 sm:h-10 scale-110'
-                      : done
-                      ? 'w-7 h-7 sm:w-8 sm:h-8'
-                      : 'w-7 h-7 sm:w-8 sm:h-8 opacity-40 grayscale-[0.25]'
-                  }`}
-                >
-                  {active && (
-                    <PaintedGuideRing className="absolute -inset-1 w-[calc(100%+8px)] h-[calc(100%+8px)]" />
-                  )}
-                  <StepIcon step={stepId} size={active ? 28 : 22} />
-                  {done && (
-                    <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#FFE066] border-[1.5px] border-[#521E1A] flex items-center justify-center">
-                      <Check className="w-2.5 h-2.5 stroke-[4] text-[#521E1A]" />
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </nav>
-        </PaintedBanner>
+        <div className="flex flex-col items-center gap-1 min-w-0">
+          <PaintedBanner className="pointer-events-auto">
+            <nav aria-label="Cooking steps" className="flex items-center gap-1.5 sm:gap-2">
+              {session.steps.map((stepId, idx) => {
+                const done = idx < session.stepIndex;
+                const active = idx === session.stepIndex;
+                return (
+                  <div
+                    key={stepId}
+                    title={STEP_META[stepId].label}
+                    className={`relative flex items-center justify-center transition-transform ${
+                      active
+                        ? 'w-9 h-9 sm:w-10 sm:h-10 scale-110'
+                        : done
+                        ? 'w-7 h-7 sm:w-8 sm:h-8'
+                        : 'w-7 h-7 sm:w-8 sm:h-8 opacity-55'
+                    }`}
+                  >
+                    {active ? (
+                      <PaintedGuideRing className="absolute -inset-1 w-[calc(100%+8px)] h-[calc(100%+8px)]" />
+                    ) : (
+                      <PaintedBadge
+                        variant="scallop"
+                        className="absolute inset-0 w-full h-full pointer-events-none"
+                      >
+                        <span />
+                      </PaintedBadge>
+                    )}
+                    <StepIcon step={stepId} size={active ? 26 : 19} />
+                    {done && (
+                      <PaintedBadge
+                        variant="butter"
+                        className="absolute -bottom-1 -right-1 w-4 h-4"
+                      >
+                        <PaintedIcon name="check" size={9} />
+                      </PaintedBadge>
+                    )}
+                  </div>
+                );
+              })}
+            </nav>
+          </PaintedBanner>
 
-        <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+          <PaintedBanner
+            variant="ribbon"
+            className="pointer-events-none [@media(max-height:500px)]:hidden"
+          >
+            <h1 className="font-[var(--font-display)] text-xs sm:text-sm font-bold text-[#521E1A] leading-none whitespace-nowrap">
+              {currentStepMeta.label} · {session.recipe.name}
+            </h1>
+          </PaintedBanner>
+        </div>
+
+        <div className="pointer-events-auto flex items-center gap-1.5 shrink-0 mt-0.5">
           <PaintedButton
             variant="butter"
             onClick={handleHint}
-            className="w-20 sm:w-28 h-10 sm:h-11 text-sm"
+            className="min-w-[68px] sm:min-w-[106px] h-10 sm:h-11 text-sm"
             aria-label="Show gentle helper hint"
           >
-            <HelpCircle className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5]" />
+            <PaintedIcon name="hint" size={20} />
             <span className="hidden md:inline">Hint</span>
           </PaintedButton>
           <PaintedCircleButton
@@ -1435,11 +1451,7 @@ export const CookingStage: React.FC<CookingStageProps> = ({
             className="w-10 h-10 sm:w-11 sm:h-11"
             aria-label={progress.muted ? 'Turn sound on' : 'Mute sound'}
           >
-            {progress.muted ? (
-              <VolumeX className="w-4 h-4 sm:w-5 sm:h-5" />
-            ) : (
-              <Volume2 className="w-4 h-4 sm:w-5 sm:h-5" />
-            )}
+            <PaintedIcon name={progress.muted ? 'soundOff' : 'soundOn'} size={22} />
           </PaintedCircleButton>
           <FullscreenButton />
         </div>
@@ -1447,37 +1459,26 @@ export const CookingStage: React.FC<CookingStageProps> = ({
 
       {/* Main full-bleed horizontal cooking stage */}
       <main className="relative z-10 flex-1 min-h-0 flex flex-col">
-        <div className="shrink-0 flex justify-center pt-1 pb-0.5 px-4 [@media(max-height:460px)]:hidden">
-          <h1
-            className="font-[var(--font-display)] text-lg sm:text-2xl font-bold text-[#FFF6DC] leading-none whitespace-nowrap"
-            style={{
-              WebkitTextStroke: '4.5px #521E1A',
-              paintOrder: 'stroke fill',
-              filter: 'drop-shadow(0 3px 0 rgba(82,30,26,0.28))',
-            }}
-          >
-            {currentStepMeta.label} · {session.recipe.name}
-          </h1>
-        </div>
-
         <div className="flex-1 min-h-0 relative">{renderScene()}</div>
       </main>
 
-      {/* Hand-painted watercolor cream companion note footer */}
+      {/* Matte watercolor cream companion note footer */}
       <footer className="relative z-30 shrink-0 px-3 sm:px-6 pb-1.5 flex items-center justify-center pointer-events-none">
         <PaintedNoteFrame
           onClick={handleRepeatWord}
           ariaLabel={`Hear Chef Capybara say ${session.lastWordSpoken}`}
           className="pointer-events-auto min-w-[300px] sm:min-w-[440px] max-w-[660px]"
-          innerClassName="gap-2.5 sm:gap-3 px-6 sm:px-8 py-2.5 sm:py-3"
+          innerClassName="gap-2.5 sm:gap-3"
         >
-          <span className="shrink-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#FFE9C7] border-[2.5px] border-[#521E1A] overflow-hidden flex items-center justify-center">
-            <TransparentImg
-              src={ASSETS.chefCapybaraHappy}
-              alt="Chef Capybara"
-              className="w-full h-full object-cover scale-125 translate-y-1"
-            />
-          </span>
+          <PaintedBadge variant="avatar" className="w-11 h-11 sm:w-12 sm:h-12 p-1">
+            <span className="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
+              <TransparentImg
+                src={ASSETS.chefCapybaraHappy}
+                alt="Chef Capybara"
+                className="w-full h-full object-cover scale-115 translate-y-0.5"
+              />
+            </span>
+          </PaintedBadge>
           <div className="min-w-0 flex-1">
             <span className="font-[var(--font-display)] text-sm sm:text-base font-bold text-[#C95E36] leading-none">
               {session.lastWordSpoken}
@@ -1486,9 +1487,9 @@ export const CookingStage: React.FC<CookingStageProps> = ({
               {session.helperActive ? session.helperMessage : session.lastPhraseSpoken}
             </p>
           </div>
-          <span className="shrink-0 ml-2 w-8 h-8 rounded-full bg-[#FFE066] border-2 border-[#521E1A] flex items-center justify-center">
-            <Volume2 className="w-4 h-4 text-[#521E1A]" />
-          </span>
+          <PaintedBadge variant="butter" className="ml-2 w-9 h-9">
+            <PaintedIcon name="soundOn" size={18} />
+          </PaintedBadge>
         </PaintedNoteFrame>
       </footer>
     </div>

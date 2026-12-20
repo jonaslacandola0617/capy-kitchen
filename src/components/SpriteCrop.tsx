@@ -102,7 +102,10 @@ function cropAndCutout(opts: CropOptions): Promise<string> {
           const r = data[p];
           const g = data[p + 1];
           const b = data[p + 2];
-          return r >= threshold && g >= threshold && b >= threshold;
+          const maxC = Math.max(r, g, b);
+          const minC = Math.min(r, g, b);
+          const sat = maxC - minC;
+          return (r >= threshold && g >= threshold && b >= threshold) || (maxC >= 230 && sat <= 8);
         };
 
         const pushIfCandidate = (x: number, y: number) => {
@@ -136,19 +139,24 @@ function cropAndCutout(opts: CropOptions): Promise<string> {
           if (y < sh - 1) pushIfCandidate(x, y + 1);
         }
 
+        // Only clear strictly un-saturated pure-white holes so cream/coral speculars stay solid
         if (clearEnclosedWhite) {
-          const enc = enclosedThreshold ?? threshold;
+          const enc = Math.max(246, enclosedThreshold ?? 248);
           for (let i = 0; i < sw * sh; i++) {
             if (visited[i]) continue;
             const p = i * 4;
-            if (data[p + 3] < 20 || (data[p] >= enc && data[p + 1] >= enc && data[p + 2] >= enc)) {
+            const r = data[p];
+            const g = data[p + 1];
+            const b = data[p + 2];
+            const sat = Math.max(r, g, b) - Math.min(r, g, b);
+            if (data[p + 3] < 20 || (r >= enc && g >= enc && b >= enc && sat <= 6)) {
               visited[i] = 1;
               data[p + 3] = 0;
             }
           }
         }
 
-        // Feather 1px edge halos against bright white bleed
+        // Feather & warm 1px neutral bright edge halos touching transparency
         for (let y = 1; y < sh - 1; y++) {
           for (let x = 1; x < sw - 1; x++) {
             const idx = y * sw + x;
@@ -160,9 +168,16 @@ function cropAndCutout(opts: CropOptions): Promise<string> {
               visited[idx + sw]
             ) {
               const p = idx * 4;
-              const lum = (data[p] + data[p + 1] + data[p + 2]) / 3;
-              if (lum > 210) {
+              const r = data[p];
+              const g = data[p + 1];
+              const b = data[p + 2];
+              const lum = (r + g + b) / 3;
+              const sat = Math.max(r, g, b) - Math.min(r, g, b);
+              if (lum > 205 && sat < 22) {
                 data[p + 3] = Math.round(data[p + 3] * 0.35);
+                data[p] = Math.round(r * 0.7 + 82 * 0.3);
+                data[p + 1] = Math.round(g * 0.7 + 30 * 0.3);
+                data[p + 2] = Math.round(b * 0.7 + 26 * 0.3);
               }
             }
           }

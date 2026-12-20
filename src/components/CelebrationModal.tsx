@@ -1,5 +1,4 @@
 import React from 'react';
-import { BookOpen, Play, Sparkles, Star } from 'lucide-react';
 import { ASSETS } from '../game/assets';
 import type { Recipe } from '../game/types';
 import { IngredientArt } from './IngredientArt';
@@ -8,6 +7,8 @@ import {
   PaintedBanner,
   PaintedButton,
   PaintedFinishedDish,
+  PaintedIcon,
+  type PaintedIconName,
 } from './PaintedUI';
 import { TransparentImg } from './TransparentImg';
 
@@ -21,7 +22,7 @@ interface CelebrationModalProps {
   onReplay: () => void;
 }
 
-const CONFETTI_COLORS = ['#F9B5C4', '#FFE376', '#A9DB7F', '#9AD3F5', '#F7A47A'];
+const CONFETTI_STICKERS: PaintedIconName[] = ['heart', 'star', 'sparkles'];
 
 export const CelebrationModal: React.FC<CelebrationModalProps> = ({
   recipe,
@@ -48,30 +49,37 @@ export const CelebrationModal: React.FC<CelebrationModalProps> = ({
         className="pointer-events-none absolute inset-0 w-full h-full object-cover"
       />
 
-      {/* Confetti dots */}
+      {/* Matte painted sticker confetti (hearts, stars, sparkles) */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-10" aria-hidden="true">
-        {Array.from({ length: 16 }).map((_, i) => (
-          <span
+        {Array.from({ length: 12 }).map((_, i) => (
+          <div
             key={i}
-            className="absolute w-3.5 h-3.5 rounded-full border-2 border-[#521E1A] anim-confetti"
+            className="absolute anim-confetti"
             style={{
-              left: `${6 + i * 5.6}%`,
+              left: `${6 + i * 7.5}%`,
               top: `${-4 + (i % 3) * 5}%`,
-              backgroundColor: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-              animationDelay: `${i * 0.08}s`,
+              animationDelay: `${i * 0.11}s`,
             }}
-          />
+          >
+            <PaintedIcon
+              name={CONFETTI_STICKERS[i % CONFETTI_STICKERS.length]}
+              size={22 + (i % 3) * 4}
+            />
+          </div>
         ))}
       </div>
 
       {/* Painted celebration ribbon header */}
-      <PaintedBanner className="relative z-20 px-8 sm:px-14 py-2 sm:py-4 [@media(max-height:460px)]:py-1.5 [@media(max-height:460px)]:px-8 anim-sticker">
+      <PaintedBanner
+        variant="ribbon"
+        className="relative z-20 px-4 sm:px-6 [@media(max-height:460px)]:px-3 anim-sticker"
+      >
         <div className="text-center">
-          <p className="font-[var(--font-display)] text-[11px] sm:text-sm font-bold text-[#C96B28]">
+          <p className="font-[var(--font-display)] text-[11px] sm:text-xs font-bold text-[#C96B28]">
             {isNewlyUnlocked ? 'New Recipe Unlocked' : 'Yummy Again'} · {completedCount}/100 Cooked
           </p>
-          <h2 className="font-[var(--font-display)] text-xl sm:text-4xl [@media(max-height:460px)]:text-xl font-bold text-[#521E1A] leading-tight flex items-center justify-center gap-2">
-            <Star className="w-5 h-5 sm:w-8 sm:h-8 fill-[#FFE066] text-[#521E1A]" />
+          <h2 className="font-[var(--font-display)] text-lg sm:text-3xl [@media(max-height:460px)]:text-lg font-bold text-[#521E1A] leading-tight flex items-center justify-center gap-2">
+            <PaintedIcon name="star" size={26} />
             <span>{recipe.name}!</span>
           </h2>
         </div>
@@ -94,7 +102,7 @@ export const CelebrationModal: React.FC<CelebrationModalProps> = ({
               <TransparentImg
                 src={ASSETS.servingPlate}
                 alt=""
-                className="pointer-events-none absolute inset-0 w-full h-full object-fill"
+                className="pointer-events-none absolute inset-0 w-full h-full object-contain"
               />
               <div className="relative z-10 flex flex-wrap items-center justify-center max-w-[74%] -mt-2">
                 {recipe.ingredients.map((ingId, idx) => (
@@ -105,20 +113,24 @@ export const CelebrationModal: React.FC<CelebrationModalProps> = ({
               </div>
             </div>
           )}
-          <Sparkles className="absolute -top-3 -left-1 w-7 h-7 text-[#FFE376] drop-shadow" />
+          <PaintedIcon
+            name="sparkles"
+            size={36}
+            className="absolute -top-3 -left-1 drop-shadow"
+          />
         </div>
       </div>
 
-      {/* Hand-painted gouache action buttons */}
+      {/* Matte gouache action buttons */}
       <div className="relative z-20 flex flex-wrap items-center justify-center gap-3 sm:gap-4 pb-1">
         {hasNextRecipe ? (
           <PaintedButton
             variant="butter"
             data-start="true"
             onClick={onNextRecipe}
-            className="w-44 sm:w-52 h-11 sm:h-14 text-base sm:text-xl"
+            className="min-w-[180px] sm:min-w-[208px] h-12 sm:h-14 text-base sm:text-xl"
           >
-            <Play className="w-5 h-5 fill-[#521E1A]" />
+            <PaintedIcon name="play" size={20} />
             <span>Next Recipe</span>
           </PaintedButton>
         ) : (
@@ -126,9 +138,9 @@ export const CelebrationModal: React.FC<CelebrationModalProps> = ({
             variant="butter"
             data-start="true"
             onClick={onReplay}
-            className="w-44 sm:w-52 h-11 sm:h-14 text-base sm:text-xl"
+            className="min-w-[180px] sm:min-w-[208px] h-12 sm:h-14 text-base sm:text-xl"
           >
-            <Play className="w-5 h-5 fill-[#521E1A]" />
+            <PaintedIcon name="play" size={20} />
             <span>Cook Again</span>
           </PaintedButton>
         )}
@@ -136,9 +148,9 @@ export const CelebrationModal: React.FC<CelebrationModalProps> = ({
         <PaintedButton
           variant="pink"
           onClick={onOpenBook}
-          className="w-44 sm:w-52 h-11 sm:h-14 text-base sm:text-xl"
+          className="min-w-[180px] sm:min-w-[208px] h-12 sm:h-14 text-base sm:text-xl"
         >
-          <BookOpen className="w-5 h-5 stroke-[2.5]" />
+          <PaintedIcon name="book" size={22} />
           <span>Recipe Book</span>
         </PaintedButton>
       </div>

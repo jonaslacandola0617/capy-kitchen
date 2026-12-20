@@ -1,11 +1,10 @@
 import React from 'react';
-import { ASSETS } from '../game/assets';
-import { PaintedTag, UI_RECTS } from './PaintedUI';
-import { SpriteCrop } from './SpriteCrop';
+import { UI_ASSETS } from '../game/assets';
+import { PaintedTag } from './PaintedUI';
 
 /**
- * Hand-drawn Stef Scribbles pointing mitten helper hand cropped from
- * `uiHanddrawnSheet` (zero SVG shapes!).
+ * Clean matte white-gloved helper hand sticker (transparent PNG, zero pink
+ * fingernails, zero SVG shapes).
  */
 export const HelperHand: React.FC<{ className?: string; label?: string }> = ({
   className = '',
@@ -16,16 +15,17 @@ export const HelperHand: React.FC<{ className?: string; label?: string }> = ({
     aria-hidden="true"
   >
     {label && (
-      <PaintedTag className="mb-0.5 px-4 py-1.5 text-xs leading-none">
+      <PaintedTag className="mb-0.5 text-xs leading-none">
         {label}
       </PaintedTag>
     )}
-    <SpriteCrop
-      src={ASSETS.uiHanddrawnSheet}
-      rectPct={UI_RECTS.helperMitten}
+    <img
+      src={UI_ASSETS.helperGlove}
       alt=""
-      style={{ width: 58, height: 64 }}
-      className="object-contain drop-shadow-[0_4px_3px_rgba(82,30,26,0.22)]"
+      referrerPolicy="no-referrer"
+      draggable={false}
+      style={{ width: 54, height: 66 }}
+      className="object-contain drop-shadow-[0_4px_3px_rgba(82,30,26,0.22)] select-none"
     />
   </div>
 );
