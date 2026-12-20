@@ -1,0 +1,6 @@
+{
+  "name": "Capy Kitchen",
+  "description": "A cozy, slow-paced toddler cooking game with Chef Capybara, gentle voice word learning, 100 recipes in an open storybook, and chunky pastel cartoon art.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

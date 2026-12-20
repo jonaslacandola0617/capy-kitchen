@@ -1,0 +1,281 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fredoka", ui-rounded, "Hiragino Maru Gothic ProN", sans-serif;
+  --font-body: "Nunito", ui-rounded, system-ui, sans-serif;
+
+  /* Stef Scribbles Inspired Cozy Pastel + Cocoa-Maroon Ink Palette */
+  --color-ink: #521e1a;
+  --color-ink-soft: #783c32;
+  --color-cream: #fff7ea;
+  --color-cream-deep: #f8e8ce;
+  --color-paper: #fffdf6;
+  --color-wood: #ebb267;
+  --color-wood-dark: #c97d34;
+  --color-sakura: #f9b5c4;
+  --color-sakura-deep: #e67891;
+  --color-butter: #ffe376;
+  --color-sage: #cfe3b6;
+  --color-sage-deep: #80b857;
+  --color-sky: #cfe9f7;
+  --color-sky-deep: #6cb8df;
+  --color-coral: #ee7d5c;
+  --color-coral-deep: #cb4f32;
+  --color-lavender: #e4d8f7;
+  --color-peach: #ffd8bd;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  button {
+    font-family: var(--font-display);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:focus-visible {
+    outline: 4px solid #f59e0b;
+    outline-offset: 2px;
+  }
+}
+
+/* ============================================================================
+   Unified Stef Scribbles Hand-Painted Gouache UI System
+   Organic hand-drawn corners, warm inner top rim highlights, soft watercolor
+   bottom shade, and chunky cocoa-maroon (#521E1A) ink framing across EVERY UI
+   element so buttons, ribbons, tags, and notes match the painted scenes.
+   ============================================================================ */
+.cozy-btn,
+.scribble-btn {
+  border: 3.5px solid #521e1a;
+  border-radius: 22px 18px 23px 19px / 19px 22px 18px 21px;
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.58),
+    inset 0 -3px 0 rgba(120, 56, 38, 0.16),
+    0 5px 0 #521e1a,
+    0 7px 14px rgba(82, 30, 26, 0.22);
+  transition:
+    transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 140ms ease;
+}
+
+.cozy-btn:hover:not(:disabled),
+.scribble-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -3px 0 rgba(120, 56, 38, 0.14),
+    0 7px 0 #521e1a,
+    0 11px 18px rgba(82, 30, 26, 0.24);
+}
+
+.cozy-btn:active:not(:disabled),
+.scribble-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -1px 0 rgba(120, 56, 38, 0.16),
+    0 2px 0 #521e1a,
+    0 4px 8px rgba(82, 30, 26, 0.2);
+}
+
+.cozy-btn-butter {
+  background: linear-gradient(180deg, #fff09e 0%, #ffe066 65%, #f6c945 100%);
+  color: #521e1a;
+}
+
+.cozy-btn-cream {
+  background: linear-gradient(180deg, #fffdf7 0%, #fdefd4 100%);
+  color: #521e1a;
+}
+
+.cozy-btn-sakura {
+  background: linear-gradient(180deg, #ffd1dc 0%, #f9b0c2 70%, #f095ad 100%);
+  color: #521e1a;
+}
+
+.cozy-btn-sage {
+  background: linear-gradient(180deg, #e5f5d6 0%, #cae4ad 100%);
+  color: #521e1a;
+}
+
+.cozy-btn-wood {
+  background: linear-gradient(180deg, #f8d49c 0%, #ebb267 100%);
+  color: #521e1a;
+}
+
+.cozy-card,
+.scribble-box {
+  background: linear-gradient(180deg, #fffcf2 0%, #faebd0 100%);
+  border: 3.5px solid #521e1a;
+  border-radius: 24px 20px 25px 21px / 21px 24px 20px 23px;
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -3px 0 rgba(162, 108, 66, 0.16),
+    0 5px 0 #521e1a,
+    0 10px 22px rgba(82, 30, 26, 0.2);
+}
+
+.cozy-ribbon,
+.scribble-box-sm {
+  background: linear-gradient(180deg, #fffcf3 0%, #f9ecd2 100%);
+  border: 3px solid #521e1a;
+  border-radius: 20px 17px 21px 18px / 17px 20px 18px 19px;
+  box-shadow:
+    inset 0 2.5px 0 rgba(255, 255, 255, 0.75),
+    inset 0 -2px 0 rgba(162, 108, 66, 0.14),
+    0 3.5px 0 #521e1a;
+}
+
+.cozy-tag {
+  background: linear-gradient(180deg, #fff5bc 0%, #ffe066 100%);
+  border: 2.5px solid #521e1a;
+  border-radius: 14px 11px 15px 12px / 12px 14px 11px 13px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    0 2.5px 0 #521e1a;
+  color: #521e1a;
+}
+
+/* Painted cream storybook note (used for active word bar) */
+.cozy-note {
+  background: linear-gradient(180deg, #fffdf5 0%, #f8ebd1 100%);
+  border: 3.5px solid #521e1a;
+  border-radius: 28px 22px 26px 24px / 22px 26px 24px 25px;
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.78),
+    inset 0 -3px 0 rgba(154, 104, 62, 0.18),
+    0 4px 0 #521e1a,
+    0 10px 20px rgba(82, 30, 26, 0.22);
+}
+
+/* Stitched inner divider for book & note cards */
+.cozy-stitch {
+  background-image: linear-gradient(to right, rgba(138, 86, 56, 0.35) 55%, transparent 0%);
+  background-size: 10px 2.5px;
+  background-repeat: repeat-x;
+  background-position: bottom;
+}
+
+/* Compositor-only cozy animations */
+@keyframes capyFloat {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-6px) rotate(1.2deg); }
+}
+
+@keyframes henBob {
+  0%, 100% { transform: translateY(0px) rotate(0deg) scale(1); }
+  45% { transform: translateY(-4px) rotate(-2deg) scale(1.03, 0.97); }
+  70% { transform: translateY(0px) rotate(2deg) scale(0.98, 1.02); }
+}
+
+@keyframes helperBounce {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-9px) scale(1.08); }
+}
+
+@keyframes helperPulse {
+  0%, 100% { transform: scale(1); opacity: 0.95; }
+  50% { transform: scale(1.09); opacity: 0.65; }
+}
+
+@keyframes steamRise {
+  0% { transform: translateY(4px) scale(0.85); opacity: 0; }
+  30% { opacity: 0.85; }
+  100% { transform: translateY(-34px) scale(1.18); opacity: 0; }
+}
+
+@keyframes waterStream {
+  0% { transform: translateY(-8px) scaleX(0.94); opacity: 0.86; }
+  50% { transform: translateY(2px) scaleX(1.06); opacity: 1; }
+  100% { transform: translateY(10px) scaleX(0.95); opacity: 0.82; }
+}
+
+@keyframes rippleExpand {
+  0% { transform: scale(0.55); opacity: 0.95; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+@keyframes bubblePop {
+  0% { transform: translateY(0) scale(0.45); opacity: 0; }
+  35% { opacity: 1; transform: translateY(-10px) scale(1.08); }
+  100% { transform: translateY(-34px) scale(1.3); opacity: 0; }
+}
+
+@keyframes sliceBounce {
+  0% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-14px) scale(1.1, 0.92); }
+  75% { transform: translateY(2px) scale(0.96, 1.05); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes eggWiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-10deg) translateY(-4px); }
+  55% { transform: rotate(9deg) translateY(-6px); }
+  80% { transform: rotate(-4deg); }
+}
+
+@keyframes knifeChop {
+  0% { transform: rotate(-18deg) translateY(-18px); }
+  35% { transform: rotate(9deg) translateY(20px); }
+  100% { transform: rotate(-12deg) translateY(0px); }
+}
+
+@keyframes stickerPop {
+  0% { transform: scale(0.45) rotate(-12deg); opacity: 0; }
+  60% { transform: scale(1.1) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+@keyframes confettiFall {
+  0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(110px) rotate(260deg); opacity: 0; }
+}
+
+.anim-float { animation: capyFloat 3.4s ease-in-out infinite; }
+.anim-hen-bob { animation: henBob 2.2s ease-in-out infinite; }
+.anim-helper-bounce { animation: helperBounce 1.1s ease-in-out infinite; }
+.anim-helper-pulse { animation: helperPulse 1.3s ease-in-out infinite; }
+.anim-steam { animation: steamRise 2.2s ease-out infinite; }
+.anim-water-stream { animation: waterStream 0.42s ease-in-out infinite; }
+.anim-ripple { animation: rippleExpand 1.25s ease-out infinite; }
+.anim-bubble { animation: bubblePop 1.2s ease-out infinite; }
+.anim-slice { animation: sliceBounce 320ms cubic-bezier(0.22, 1, 0.36, 1); }
+.anim-egg-wiggle { animation: eggWiggle 360ms cubic-bezier(0.22, 1, 0.36, 1); }
+.anim-knife-chop { animation: knifeChop 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+.anim-sticker { animation: stickerPop 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.anim-confetti { animation: confettiFall 1.8s ease-in forwards; }
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-float,
+  .anim-hen-bob,
+  .anim-helper-bounce,
+  .anim-helper-pulse,
+  .anim-steam,
+  .anim-water-stream,
+  .anim-ripple,
+  .anim-bubble {
+    animation: none !important;
+  }
+}
