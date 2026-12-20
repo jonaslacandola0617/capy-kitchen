@@ -1,22 +1,31 @@
-import React, { useRef, useState } from 'react';
+import React from 'react';
+import { type DragPoint, usePointerDrag } from '../hooks/usePointerDrag';
 
 interface DraggablePropProps {
   children: React.ReactNode;
   dropZoneRef?: React.RefObject<HTMLElement | null>;
   dropZoneSelector?: string;
   onDropInZone: () => void;
+  /** Optional keyboard-only fallback (no accidental pointer tap-to-complete!). */
   onTap?: () => void;
-  onDragMoveInZone?: (inside: boolean, x: number, y: number) => void;
+  onDragStart?: (pt: DragPoint) => void;
+  onDragMoveInZone?: (inside: boolean, x: number, y: number, pt: DragPoint) => void;
+  onDragEnd?: (pt: DragPoint, inside: boolean, moved: boolean) => void;
   disabled?: boolean;
+  liftScale?: number;
+  baseRotate?: number;
+  touchOffsetY?: number;
+  hitPad?: number;
   className?: string;
   ariaLabel: string;
 }
 
 /**
- * Silky-smooth Pointer Events drag component built for toddlers on
- * touchscreens (iPad/phone) and desktop mice.
- * Supports true physical dragging across the kitchen countertop AND
- * gentle fallback taps so a 2-year-old never gets stuck.
+ * 60fps tactile Pointer Events drag component built for kids on touch & mouse.
+ * - Driven directly via DOM ref + requestAnimationFrame (zero setState on pointermove).
+ * - Touch upward offset keeps the food/tool visible above a child's finger.
+ * - Smooth spring-glide back to rest on missed drops; soft squash settle on valid drops.
+ * - Deliberate dragging ONLY (no accidental <= 8px tap-to-complete shortcut!).
  */
 export const DraggableProp: React.FC<DraggablePropProps> = ({
   children,
@@ -24,92 +33,48 @@ export const DraggableProp: React.FC<DraggablePropProps> = ({
   dropZoneSelector,
   onDropInZone,
   onTap,
+  onDragStart,
   onDragMoveInZone,
+  onDragEnd,
   disabled = false,
+  liftScale = 1.1,
+  baseRotate = 0,
+  touchOffsetY = -46,
+  hitPad = 28,
   className = '',
   ariaLabel,
 }) => {
-  const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [dragging, setDragging] = useState(false);
-  const startRef = useRef<{ px: number; py: number; moved: boolean } | null>(null);
-  const selfRef = useRef<HTMLButtonElement | null>(null);
-
-  const checkHit = (clientX: number, clientY: number): boolean => {
-    const el =
-      dropZoneRef?.current ??
-      (dropZoneSelector ? (document.querySelector(dropZoneSelector) as HTMLElement | null) : null);
-    if (!el) return false;
-    const rect = el.getBoundingClientRect();
-    // Generous toddler hitbox margin (+28px all around!)
-    const pad = 28;
-    return (
-      clientX >= rect.left - pad &&
-      clientX <= rect.right + pad &&
-      clientY >= rect.top - pad &&
-      clientY <= rect.bottom + pad
-    );
-  };
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (disabled) return;
-    e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    startRef.current = { px: e.clientX, py: e.clientY, moved: false };
-    setDragging(true);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!dragging || !startRef.current) return;
-    e.stopPropagation();
-    const dx = e.clientX - startRef.current.px;
-    const dy = e.clientY - startRef.current.py;
-    if (Math.hypot(dx, dy) > 8) {
-      startRef.current.moved = true;
-    }
-    setOffset({ x: dx, y: dy });
-    if (onDragMoveInZone) {
-      onDragMoveInZone(checkHit(e.clientX, e.clientY), e.clientX, e.clientY);
-    }
-  };
-
-  const handlePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!dragging || !startRef.current) return;
-    e.stopPropagation();
-    const wasMoved = startRef.current.moved;
-    const hit = checkHit(e.clientX, e.clientY);
-    startRef.current = null;
-    setDragging(false);
-    setOffset({ x: 0, y: 0 });
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // Ignore release errors
-    }
-
-    if (hit) {
-      onDropInZone();
-    } else if (!wasMoved && onTap) {
-      onTap();
-    }
-  };
-
-  const handlePointerCancel = () => {
-    startRef.current = null;
-    setDragging(false);
-    setOffset({ x: 0, y: 0 });
-  };
+  const { ref, dragging, handlers } = usePointerDrag<HTMLButtonElement>({
+    disabled,
+    liftScale,
+    baseRotate,
+    touchOffsetY,
+    hitPad,
+    dropZoneRef,
+    dropZoneSelector,
+    onDragStart,
+    onDragMove: (pt, inside) => {
+      onDragMoveInZone?.(inside, pt.x, pt.y, pt);
+    },
+    onDragEnd: (pt, inside, moved) => {
+      onDragEnd?.(pt, inside, moved);
+      // Only fire drop completion when deliberately dragged into the target zone!
+      if (inside && moved) {
+        onDropInZone();
+        return true;
+      }
+      return false;
+    },
+  });
 
   return (
     <button
-      ref={selfRef}
+      ref={ref}
       type="button"
       disabled={disabled}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerCancel}
+      {...handlers}
       onClick={(e) => {
-        // Keyboard accessibility (Enter / Space) triggers action
+        // Deliberate keyboard activation (Enter / Space) only — never pointer tap-to-complete
         if (e.detail === 0 && !disabled) {
           e.stopPropagation();
           if (onTap) onTap();
@@ -117,15 +82,12 @@ export const DraggableProp: React.FC<DraggablePropProps> = ({
         }
       }}
       style={{
-        transform: dragging
-          ? `translate3d(${offset.x}px, ${offset.y}px, 0) scale(1.12) rotate(-5deg)`
-          : 'translate3d(0, 0, 0)',
-        transition: dragging ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
-        zIndex: dragging ? 60 : undefined,
+        transform: baseRotate ? `translate3d(0, 0, 0) rotate(${baseRotate}deg)` : 'translate3d(0, 0, 0)',
         touchAction: 'none',
+        willChange: dragging ? 'transform, filter' : undefined,
       }}
       className={`select-none border-0 bg-transparent p-0 focus-visible:outline-4 focus-visible:outline-amber-400 rounded-full ${
-        disabled ? 'cursor-default opacity-35' : dragging ? 'cursor-grabbing drop-shadow-[0_14px_12px_rgba(82,30,26,0.3)]' : 'cursor-grab hover:scale-105'
+        disabled ? 'cursor-default opacity-35' : dragging ? 'cursor-grabbing' : 'cursor-grab'
       } ${className}`}
       aria-label={ariaLabel}
     >

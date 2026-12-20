@@ -117,7 +117,11 @@ export interface StepItemState {
   id: IngredientId;
   picked: boolean;
   washed: boolean;
-  washProgress: number; // 0..1 (clean in one joyful drag under running water!)
+  washProgress: number; // 0..1 continuous scrubbing under running water
+  washPlaced?: boolean; // freshly washed item placed into clean holding bowl
+  boardPlaced?: boolean; // veggie dragged onto the wooden chopping board
+  peelProgress?: number; // 0..1 incremental peeling for peelable produce
+  peeled?: boolean;
   crackProgress: number; // 0..2 for eggs (0 = whole, 1 = tapped/tapped rim, 2 = cracked!)
   cracked: boolean;
   trashed: boolean;
@@ -127,6 +131,10 @@ export interface StepItemState {
   scrapCleared: boolean; // real scrap (if any) binned inside the same cutting screen
   addedToPan: boolean;
   cooked: boolean;
+  cookProgress?: number; // 0..1 gentle browning toward ♡ readiness
+  flipped?: boolean;
+  seasoned?: boolean;
+  scooped?: boolean;
   plated: boolean;
 }
 
@@ -139,8 +147,11 @@ export interface CookingSessionState {
   henMoved: boolean;
   waterOn: boolean;
   knifeReady: boolean;
+  panPlaced?: boolean;
   stoveOn: boolean;
   oilAdded: boolean;
+  oilProgress?: number; // 0..1 progressive oil bottle pour
+  panSeasoned?: boolean;
   stirCount: number;
   stirTarget: number;
   garnished: boolean;

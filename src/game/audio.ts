@@ -11,6 +11,15 @@ class CozyAudioEngine {
   private musicOn = true;
   private voiceOn = true;
   private speechQueueId = 0;
+  private waterLoopSource: AudioBufferSourceNode | null = null;
+  private waterLoopGain: GainNode | null = null;
+  private lastScrubTime = 0;
+  private lastPeelTime = 0;
+  private sizzleLoopSource: AudioBufferSourceNode | null = null;
+  private sizzleLoopGain: GainNode | null = null;
+  private lastShakeTime = 0;
+  private lastWhiskTime = 0;
+  private lastOilTime = 0;
 
   // Gentle F-major pentatonic music box lullaby notes (Hz)
   private readonly melody = [
@@ -51,6 +60,8 @@ class CozyAudioEngine {
     this.muted = muted;
     if (muted) {
       this.stopMusic();
+      this.stopWaterLoop();
+      this.stopSizzleLoop();
       this.cancelSpeech();
     } else if (this.musicOn) {
       this.startMusic();
@@ -211,6 +222,86 @@ class CozyAudioEngine {
     this.tone(240, 150, 0.12, 'triangle', 0.06, 0.09);
   }
 
+  public startWaterLoop() {
+    if (this.muted || this.waterLoopSource) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    // Soft pink-ish filtered noise buffer (2s seamless loop)
+    const sampleRate = ctx.sampleRate;
+    const length = sampleRate * 2;
+    const buffer = ctx.createBuffer(1, length, sampleRate);
+    const data = buffer.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.950 * b2 + white * 0.048;
+      data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.14) * 0.7));
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1150, ctx.currentTime);
+    filter.Q.setValueAtTime(0.75, ctx.currentTime);
+
+    const gain = ctx.createGain();
+    const now = ctx.currentTime;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.065, now + 0.18);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+    this.waterLoopSource = src;
+    this.waterLoopGain = gain;
+  }
+
+  public stopWaterLoop() {
+    const src = this.waterLoopSource;
+    const gain = this.waterLoopGain;
+    this.waterLoopSource = null;
+    this.waterLoopGain = null;
+    if (!src || !gain) return;
+    try {
+      const ctx = this.ctx;
+      if (ctx) {
+        const now = ctx.currentTime;
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+        src.stop(now + 0.19);
+      } else {
+        src.stop();
+      }
+    } catch {
+      // Ignore already stopped source
+    }
+  }
+
+  public playScrubSwish(speed = 1) {
+    if (this.muted) return;
+    const now = performance.now();
+    if (now - this.lastScrubTime < 95) return;
+    this.lastScrubTime = now;
+    const clamped = Math.max(0.6, Math.min(1.6, speed));
+    this.softNoise(0.095, 1650 + Math.random() * 520, 0.042 * clamped);
+    this.tone(480 + Math.random() * 110, 620, 0.06, 'sine', 0.018);
+  }
+
+  public playPeelScrape() {
+    if (this.muted) return;
+    const now = performance.now();
+    if (now - this.lastPeelTime < 110) return;
+    this.lastPeelTime = now;
+    this.softNoise(0.11, 2200 + Math.random() * 450, 0.048);
+    this.tone(540 + Math.random() * 90, 390, 0.075, 'triangle', 0.025);
+  }
+
   public playChop() {
     const jitter = 0.92 + Math.random() * 0.16;
     // Warm woody cutting board tok!
@@ -228,6 +319,118 @@ class CozyAudioEngine {
     this.tone(360, 520, 0.14, 'sine', 0.06, 0);
     this.tone(440, 620, 0.14, 'sine', 0.055, 0.09);
     this.softNoise(0.3, 2100, 0.045);
+  }
+
+  public startSizzleLoop(intensity = 0.6) {
+    if (this.muted) return;
+    if (this.sizzleLoopSource && this.sizzleLoopGain && this.ctx) {
+      this.updateSizzleIntensity(intensity);
+      return;
+    }
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const sampleRate = ctx.sampleRate;
+    const length = sampleRate * 2;
+    const buffer = ctx.createBuffer(1, length, sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      // Soft crackly high-frequency hiss with gentle sparse pops
+      const crackle = Math.random() > 0.9965 ? (Math.random() * 2 - 1) * 1.4 : 0;
+      data[i] = Math.max(-1, Math.min(1, (Math.random() * 2 - 1) * 0.24 + crackle));
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(2800, ctx.currentTime);
+    filter.Q.setValueAtTime(0.65, ctx.currentTime);
+
+    const gain = ctx.createGain();
+    const now = ctx.currentTime;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(Math.max(0.015, Math.min(0.09, 0.055 * intensity)), now + 0.25);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+    this.sizzleLoopSource = src;
+    this.sizzleLoopGain = gain;
+  }
+
+  public updateSizzleIntensity(intensity: number) {
+    if (!this.sizzleLoopGain || !this.ctx || this.muted) return;
+    const target = Math.max(0.01, Math.min(0.11, 0.055 * intensity));
+    try {
+      this.sizzleLoopGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.12);
+    } catch {
+      // Ignore closed context
+    }
+  }
+
+  public stopSizzleLoop() {
+    const src = this.sizzleLoopSource;
+    const gain = this.sizzleLoopGain;
+    this.sizzleLoopSource = null;
+    this.sizzleLoopGain = null;
+    if (!src || !gain) return;
+    try {
+      const ctx = this.ctx;
+      if (ctx) {
+        const now = ctx.currentTime;
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+        src.stop(now + 0.24);
+      } else {
+        src.stop();
+      }
+    } catch {
+      // Ignore already stopped source
+    }
+  }
+
+  public playPanClink() {
+    if (this.muted) return;
+    this.tone(420, 290, 0.12, 'triangle', 0.09, 0);
+    this.tone(860, 740, 0.18, 'sine', 0.045, 0.01);
+  }
+
+  public playOilGlug() {
+    if (this.muted) return;
+    const now = performance.now();
+    if (now - this.lastOilTime < 150) return;
+    this.lastOilTime = now;
+    this.tone(290 + Math.random() * 50, 460 + Math.random() * 60, 0.11, 'sine', 0.048);
+    this.softNoise(0.1, 1850, 0.028);
+  }
+
+  public playShakeSeasoning() {
+    if (this.muted) return;
+    const now = performance.now();
+    if (now - this.lastShakeTime < 100) return;
+    this.lastShakeTime = now;
+    this.softNoise(0.06, 3600 + Math.random() * 900, 0.042);
+    this.tone(920 + Math.random() * 180, 1120, 0.035, 'sine', 0.014);
+  }
+
+  public playWhiskSwoosh(speed = 1) {
+    if (this.muted) return;
+    const now = performance.now();
+    if (now - this.lastWhiskTime < 110) return;
+    this.lastWhiskTime = now;
+    const clamped = Math.max(0.6, Math.min(1.8, speed));
+    this.softNoise(0.12, 920 + clamped * 380, 0.038 * clamped);
+    this.tone(260 + clamped * 70, 340 + clamped * 70, 0.09, 'sine', 0.018);
+  }
+
+  public playReadyChime() {
+    if (this.muted) return;
+    this.tone(587.33, 587.33, 0.22, 'sine', 0.065, 0);
+    this.tone(783.99, 783.99, 0.28, 'triangle', 0.055, 0.09);
+    this.tone(1046.5, 1046.5, 0.36, 'sine', 0.05, 0.19);
   }
 
   public playSizzle() {

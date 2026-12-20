@@ -2,10 +2,27 @@ import { INGREDIENTS } from './ingredients';
 import type {
   CookingSessionState,
   CookingStepId,
+  IngredientId,
   Recipe,
   SavedProgress,
   StepItemState,
 } from './types';
+
+export const PEELABLE_IDS: ReadonlySet<IngredientId> = new Set<IngredientId>([
+  'carrot',
+  'potato',
+  'onion',
+  'garlic',
+  'cucumber',
+  'apple',
+  'peach',
+  'mango',
+  'radish',
+]);
+
+export function needsPeel(id: IngredientId): boolean {
+  return PEELABLE_IDS.has(id);
+}
 
 export const ALL_STEP_ORDER: CookingStepId[] = [
   'pick',
@@ -129,6 +146,10 @@ export function buildRecipeItems(recipe: Recipe): StepItemState[] {
         picked: def.source === 'pantry',
         washed: !def.needsWash,
         washProgress: def.needsWash ? 0 : 1,
+        washPlaced: !def.needsWash,
+        boardPlaced: false,
+        peelProgress: needsPeel(id) ? 0 : 1,
+        peeled: !needsPeel(id),
         crackProgress: def.prepAction === 'crack' ? 0 : 2,
         cracked: def.prepAction !== 'crack',
         trashed: !def.hasScrap,
@@ -138,6 +159,10 @@ export function buildRecipeItems(recipe: Recipe): StepItemState[] {
         scrapCleared: !def.hasScrap,
         addedToPan: false,
         cooked: false,
+        cookProgress: 0,
+        flipped: false,
+        seasoned: false,
+        scooped: false,
         plated: false,
       });
     }
@@ -284,17 +309,27 @@ function getNextHelperTarget(state: CookingSessionState): {
       if (!state.waterOn) {
         return {
           target: 'knob',
-          message: 'Tap the red knob to turn the water on!',
+          message: 'Turn the red knob to turn the water on!',
         };
       }
-      const next = state.items.find(
+      const nextDirty = state.items.find(
         (i) => INGREDIENTS[i.id].needsWash && !i.washed
       );
-      if (next) {
-        const def = INGREDIENTS[next.id];
+      if (nextDirty) {
+        const def = INGREDIENTS[nextDirty.id];
         return {
-          target: next.instanceId,
-          message: `Drag the ${def.name.toLowerCase()} under the water!`,
+          target: nextDirty.instanceId,
+          message: `Scrub the ${def.name.toLowerCase()} under the water!`,
+        };
+      }
+      const nextClean = state.items.find(
+        (i) => INGREDIENTS[i.id].needsWash && i.washed && !i.washPlaced
+      );
+      if (nextClean) {
+        const def = INGREDIENTS[nextClean.id];
+        return {
+          target: `${nextClean.instanceId}-clean`,
+          message: `Place the clean ${def.name.toLowerCase()} in the bowl!`,
         };
       }
       return { target: 'sink', message: 'Sparkly clean!' };
@@ -334,22 +369,25 @@ function getNextHelperTarget(state: CookingSessionState): {
       return { target: 'bin', message: 'All tidy!' };
     }
     case 'chop': {
-      if (!state.knifeReady) {
-        return {
-          target: 'knife',
-          message: 'Drag the knife onto the wooden board!',
-        };
-      }
       const active = getActiveChopItem(state);
       if (!active) return { target: 'board', message: 'All chopped!' };
       const def = INGREDIENTS[active.id];
+      if (!active.boardPlaced) {
+        return {
+          target: `${active.instanceId}-board`,
+          message: `Drag the ${def.name.toLowerCase()} onto the wooden board!`,
+        };
+      }
+      if (needsPeel(active.id) && !active.peeled) {
+        return {
+          target: 'peeler',
+          message: `Drag the peeler over the ${def.name.toLowerCase()}!`,
+        };
+      }
       if (active.chopsDone < active.chopsNeeded) {
         return {
           target: active.instanceId,
-          message:
-            active.chopsDone === 0
-              ? `Chop the ${def.name.toLowerCase()}!`
-              : `Chop once more to finish the ${def.name.toLowerCase()}!`,
+          message: `Slide the knife across the dashed line!`,
         };
       }
       if (def.hasScrap && !active.scrapCleared) {
@@ -361,7 +399,7 @@ function getNextHelperTarget(state: CookingSessionState): {
       if (!active.prepPlaced) {
         return {
           target: `${active.instanceId}-prep`,
-          message: `Put the cut ${def.name.toLowerCase()} in the cream dish!`,
+          message: `Put the cut ${def.name.toLowerCase()} in the bowl!`,
         };
       }
       return { target: 'board', message: 'Nice slicing!' };
@@ -584,15 +622,17 @@ export function toggleWater(state: CookingSessionState): {
   changed: boolean;
 } {
   if (state.step !== 'wash') return { state, changed: false };
-  if (state.waterOn) return { state, changed: false };
+  const nextWater = !state.waterOn;
   const updated: CookingSessionState = {
     ...state,
-    waterOn: true,
+    waterOn: nextWater,
     mistakesInStep: 0,
     idleSeconds: 0,
     helperActive: false,
-    lastWordSpoken: 'Water On',
-    lastPhraseSpoken: 'Splash! Drag each muddy food under the water!',
+    lastWordSpoken: nextWater ? 'Water On' : 'Water Off',
+    lastPhraseSpoken: nextWater
+      ? 'Splash! Scrub each muddy food under the running water!'
+      : 'Turn the faucet knob back on to rinse!',
   };
   const helper = getNextHelperTarget(updated);
   updated.helperTarget = helper.target;
@@ -602,20 +642,25 @@ export function toggleWater(state: CookingSessionState): {
 
 export function washIngredient(
   state: CookingSessionState,
-  instanceId: string
-): { state: CookingSessionState; changed: boolean; stepCleared: boolean } {
+  instanceId: string,
+  amount = 1
+): { state: CookingSessionState; changed: boolean; stepCleared: boolean; cleanedNow: boolean } {
   if (state.step !== 'wash') {
-    return { state, changed: false, stepCleared: false };
+    return { state, changed: false, stepCleared: false, cleanedNow: false };
   }
   if (!state.waterOn) {
-    return { state: recordMistake(state), changed: false, stepCleared: false };
+    return { state: recordMistake(state), changed: false, stepCleared: false, cleanedNow: false };
   }
   const target = state.items.find((i) => i.instanceId === instanceId);
   if (!target || target.washed || !INGREDIENTS[target.id].needsWash) {
-    return { state, changed: false, stepCleared: false };
+    return { state, changed: false, stepCleared: false, cleanedNow: false };
   }
+  const nextProgress = Math.min(1, Math.max(0, target.washProgress + Math.max(0, amount)));
+  const cleanedNow = nextProgress >= 1;
   const items = state.items.map((i) =>
-    i.instanceId === instanceId ? { ...i, washProgress: 1, washed: true } : i
+    i.instanceId === instanceId
+      ? { ...i, washProgress: nextProgress, washed: cleanedNow }
+      : i
   );
   const def = INGREDIENTS[target.id];
   const allWashed = items.every((i) => i.washed);
@@ -625,13 +670,118 @@ export function washIngredient(
     mistakesInStep: 0,
     idleSeconds: 0,
     helperActive: false,
-    lastWordSpoken: def.name,
-    lastPhraseSpoken: `Sparkly clean ${def.name.toLowerCase()}!`,
+    lastWordSpoken: cleanedNow ? def.name : 'Scrub, Scrub!',
+    lastPhraseSpoken: cleanedNow
+      ? `Sparkly clean ${def.name.toLowerCase()}! Place it in the clean bowl!`
+      : `Keep scrubbing the ${def.name.toLowerCase()}!`,
   };
   const helper = getNextHelperTarget(updated);
   updated.helperTarget = helper.target;
   updated.helperMessage = helper.message;
-  return { state: updated, changed: true, stepCleared: allWashed };
+  return { state: updated, changed: true, stepCleared: allWashed, cleanedNow };
+}
+
+export function placeCleanItem(
+  state: CookingSessionState,
+  instanceId: string
+): { state: CookingSessionState; changed: boolean; stepCleared: boolean } {
+  if (state.step !== 'wash') {
+    return { state, changed: false, stepCleared: false };
+  }
+  const target = state.items.find((i) => i.instanceId === instanceId);
+  if (!target || !target.washed || target.washPlaced) {
+    return { state, changed: false, stepCleared: false };
+  }
+  const items = state.items.map((i) =>
+    i.instanceId === instanceId ? { ...i, washPlaced: true } : i
+  );
+  const def = INGREDIENTS[target.id];
+  const allPlaced = items
+    .filter((i) => INGREDIENTS[i.id].needsWash)
+    .every((i) => i.washed && i.washPlaced);
+  const updated: CookingSessionState = {
+    ...state,
+    items,
+    mistakesInStep: 0,
+    idleSeconds: 0,
+    helperActive: false,
+    lastWordSpoken: def.name,
+    lastPhraseSpoken: allPlaced
+      ? 'Every single food is sparkly clean and sorted!'
+      : `Nice! Clean ${def.name.toLowerCase()} is resting in the bowl!`,
+  };
+  const helper = getNextHelperTarget(updated);
+  updated.helperTarget = helper.target;
+  updated.helperMessage = helper.message;
+  return { state: updated, changed: true, stepCleared: allPlaced };
+}
+
+export function placeItemOnBoard(
+  state: CookingSessionState,
+  instanceId: string
+): { state: CookingSessionState; changed: boolean } {
+  if (state.step !== 'chop') return { state, changed: false };
+  const target = state.items.find((i) => i.instanceId === instanceId);
+  if (!target || target.boardPlaced) return { state, changed: false };
+  const items = state.items.map((i) =>
+    i.instanceId === instanceId ? { ...i, boardPlaced: true } : i
+  );
+  const def = INGREDIENTS[target.id];
+  const shouldPeel = needsPeel(target.id) && !target.peeled;
+  const updated: CookingSessionState = {
+    ...state,
+    items,
+    mistakesInStep: 0,
+    idleSeconds: 0,
+    helperActive: false,
+    lastWordSpoken: def.name,
+    lastPhraseSpoken: shouldPeel
+      ? `Drag the peeler across the ${def.name.toLowerCase()}!`
+      : `Slide the knife across the dashed line!`,
+  };
+  const helper = getNextHelperTarget(updated);
+  updated.helperTarget = helper.target;
+  updated.helperMessage = helper.message;
+  return { state: updated, changed: true };
+}
+
+export function peelIngredient(
+  state: CookingSessionState,
+  instanceId: string,
+  amount = 1
+): { state: CookingSessionState; changed: boolean; peeledNow: boolean } {
+  if (state.step !== 'chop') {
+    return { state, changed: false, peeledNow: false };
+  }
+  const active = getActiveChopItem(state);
+  if (!active || active.instanceId !== instanceId) {
+    return { state, changed: false, peeledNow: false };
+  }
+  if (!needsPeel(active.id) || active.peeled) {
+    return { state, changed: false, peeledNow: false };
+  }
+  const cur = active.peelProgress ?? 0;
+  const next = Math.min(1, cur + Math.max(0, amount));
+  const peeledNow = next >= 1;
+  const items = state.items.map((i) =>
+    i.instanceId === instanceId ? { ...i, peelProgress: next, peeled: peeledNow } : i
+  );
+  const def = INGREDIENTS[active.id];
+  const updated: CookingSessionState = {
+    ...state,
+    items,
+    mistakesInStep: 0,
+    idleSeconds: 0,
+    helperActive: false,
+    lastWordSpoken: peeledNow ? 'Peeled!' : 'Peel, Peel!',
+    lastPhraseSpoken: peeledNow
+      ? `Smooth ${def.name.toLowerCase()}! Now slide the knife along the cut lines!`
+      : `Keep gliding the peeler on the ${def.name.toLowerCase()}!`,
+  };
+  const helper = getNextHelperTarget(updated);
+  updated.helperTarget = helper.target;
+  updated.helperMessage = helper.message;
+  return { state: updated, changed: true, peeledNow };
 }
 
 export function crackEgg(
@@ -846,6 +996,78 @@ export function trashScrap(
   return clearScrapInPlace(state, instanceId);
 }
 
+export function placePanOnBurner(state: CookingSessionState): {
+  state: CookingSessionState;
+  changed: boolean;
+} {
+  if (state.step !== 'stove' && state.step !== 'oil') return { state, changed: false };
+  if (state.panPlaced) return { state, changed: false };
+  return {
+    changed: true,
+    state: {
+      ...state,
+      panPlaced: true,
+      mistakesInStep: 0,
+      idleSeconds: 0,
+      helperActive: false,
+      lastWordSpoken: 'Skillet Ready',
+      lastPhraseSpoken: 'Turn the coral dial to warm up the pan!',
+    },
+  };
+}
+
+export function toggleStoveHeat(state: CookingSessionState): {
+  state: CookingSessionState;
+  changed: boolean;
+} {
+  if (state.step !== 'stove' && state.step !== 'oil' && state.step !== 'saute') {
+    return { state, changed: false };
+  }
+  const next = !state.stoveOn;
+  return {
+    changed: true,
+    state: {
+      ...state,
+      stoveOn: next,
+      mistakesInStep: 0,
+      idleSeconds: 0,
+      helperActive: false,
+      lastWordSpoken: next ? 'Warm Stove' : 'Heat Off',
+      lastPhraseSpoken: next
+        ? 'Warm cozy heat is glowing!'
+        : 'Dial turned off — twist it back on when ready!',
+    },
+  };
+}
+
+export function advanceOilPour(
+  state: CookingSessionState,
+  amount = 1
+): { state: CookingSessionState; changed: boolean; pouredNow: boolean } {
+  if ((state.step !== 'stove' && state.step !== 'oil') || state.oilAdded) {
+    return { state, changed: false, pouredNow: false };
+  }
+  const cur = state.oilProgress ?? 0;
+  const next = Math.min(1, cur + Math.max(0, amount));
+  const done = next >= 1;
+  return {
+    changed: true,
+    pouredNow: done,
+    state: {
+      ...state,
+      oilProgress: next,
+      oilAdded: done,
+      mistakesInStep: 0,
+      idleSeconds: 0,
+      helperActive: false,
+      lastWordSpoken: done ? 'Golden Oil' : 'Pouring...',
+      lastPhraseSpoken: done
+        ? 'Shimmering golden oil is ready in the pan!'
+        : 'Keep holding the oil bottle over the skillet!',
+    },
+  };
+}
+
 export function turnOnStove(state: CookingSessionState): {
   state: CookingSessionState;
   changed: boolean;
@@ -856,6 +1078,7 @@ export function turnOnStove(state: CookingSessionState): {
   }
   const updated: CookingSessionState = {
     ...state,
+    panPlaced: true,
     stoveOn: true,
     mistakesInStep: 0,
     idleSeconds: 0,
@@ -877,6 +1100,7 @@ export function pourOil(state: CookingSessionState): {
   const updated: CookingSessionState = {
     ...state,
     oilAdded: true,
+    oilProgress: 1,
     mistakesInStep: 0,
     idleSeconds: 0,
     helperActive: false,
@@ -884,6 +1108,116 @@ export function pourOil(state: CookingSessionState): {
     lastPhraseSpoken: 'Splash! Golden oil shimmering in the pan!',
   };
   return { state: updated, changed: true, stepCleared: true };
+}
+
+export function flipPanItem(
+  state: CookingSessionState,
+  instanceId: string
+): { state: CookingSessionState; changed: boolean } {
+  const target = state.items.find((i) => i.instanceId === instanceId);
+  if (!target || !target.addedToPan) return { state, changed: false };
+  const nextProg = Math.min(1, (target.cookProgress ?? 0) + 0.35);
+  const items = state.items.map((i) =>
+    i.instanceId === instanceId
+      ? { ...i, flipped: true, cookProgress: nextProg, cooked: i.cooked || nextProg >= 1 }
+      : i
+  );
+  const def = INGREDIENTS[target.id];
+  return {
+    changed: true,
+    state: {
+      ...state,
+      items,
+      idleSeconds: 0,
+      helperActive: false,
+      lastWordSpoken: 'Flip!',
+      lastPhraseSpoken: `Whoa, nice flip on the ${def.name.toLowerCase()}!`,
+    },
+  };
+}
+
+export function seasonPan(state: CookingSessionState): {
+  state: CookingSessionState;
+  changed: boolean;
+} {
+  if (state.step !== 'saute') return { state, changed: false };
+  const items = state.items.map((i) => (i.addedToPan ? { ...i, seasoned: true } : i));
+  return {
+    changed: true,
+    state: {
+      ...state,
+      items,
+      panSeasoned: true,
+      idleSeconds: 0,
+      helperActive: false,
+      lastWordSpoken: 'Yum!',
+      lastPhraseSpoken: 'Pinch of herbs & cozy seasoning!',
+    },
+  };
+}
+
+export function advanceCookProgress(
+  state: CookingSessionState,
+  delta: number
+): { state: CookingSessionState; newlyReady: boolean } {
+  if (state.step !== 'saute' || !state.stoveOn) {
+    return { state, newlyReady: false };
+  }
+  let newlyReady = false;
+  let changed = false;
+  const items = state.items.map((i) => {
+    if (!i.addedToPan || i.cooked) return i;
+    const prev = i.cookProgress ?? 0;
+    const next = Math.min(1, prev + Math.max(0, delta));
+    if (next !== prev) changed = true;
+    if (next >= 1 && !i.cooked) {
+      newlyReady = true;
+      return { ...i, cookProgress: 1, cooked: true };
+    }
+    return { ...i, cookProgress: next };
+  });
+  if (!changed) return { state, newlyReady: false };
+  return {
+    newlyReady,
+    state: {
+      ...state,
+      items,
+      ...(newlyReady
+        ? {
+            lastWordSpoken: 'Ready!',
+            lastPhraseSpoken: 'Look at that heart — scoop the yummy food onto the plate!',
+          }
+        : {}),
+    },
+  };
+}
+
+export function scoopItemFromPan(
+  state: CookingSessionState,
+  instanceId: string
+): { state: CookingSessionState; changed: boolean; allScooped: boolean } {
+  const target = state.items.find((i) => i.instanceId === instanceId);
+  if (!target || !target.addedToPan || target.scooped) {
+    return { state, changed: false, allScooped: false };
+  }
+  const items = state.items.map((i) =>
+    i.instanceId === instanceId ? { ...i, scooped: true, cooked: true, cookProgress: 1 } : i
+  );
+  const allScooped = items.every((i) => i.scooped);
+  return {
+    changed: true,
+    allScooped,
+    state: {
+      ...state,
+      items,
+      idleSeconds: 0,
+      helperActive: false,
+      lastWordSpoken: INGREDIENTS[target.id].name,
+      lastPhraseSpoken: allScooped
+        ? 'All scooped out and ready to plate!'
+        : `Scooped the ${INGREDIENTS[target.id].name.toLowerCase()} onto the dish!`,
+    },
+  };
 }
 
 export function addIngredientToPan(

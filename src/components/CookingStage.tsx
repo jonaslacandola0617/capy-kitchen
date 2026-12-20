@@ -2,30 +2,19 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ASSETS } from '../game/assets';
 import {
   STEP_META,
-  addIngredientToPan,
   advanceStep,
-  chopIngredient,
   clearScrapInPlace,
   crackEgg,
-  getActiveChopItem,
   nudgeHen,
   pickIngredient,
-  placeKnifeOnBoard,
-  placePrepItem,
-  plateIngredient,
-  pourOil,
   recordMistake,
-  sprinkleGarnish,
-  stirPan,
   tickIdleTimer,
-  toggleWater,
   triggerManualHelper,
-  turnOnStove,
-  washIngredient,
 } from '../game/cookingEngine';
 import { INGREDIENTS } from '../game/ingredients';
 import { audio } from '../game/audio';
-import type { CookingSessionState, SavedProgress, StepItemState } from '../game/types';
+import type { CookingSessionState, SavedProgress } from '../game/types';
+import { ChefCapybara } from './ChefCapybara';
 import { DraggableProp } from './DraggableProp';
 import { FullscreenButton } from './FullscreenButton';
 import { HelperHand } from './HelperHand';
@@ -33,30 +22,23 @@ import { IngredientArt } from './IngredientArt';
 import {
   CompostBinArt,
   HarvestBasketArt,
-  KnifeArt,
-  OilBottleArt,
   PrepBowlArt,
-  SpatulaArt,
 } from './KitchenProps';
 import {
-  getFinishedDishCell,
   PaintedBadge,
   PaintedBanner,
   PaintedButton,
   PaintedCircleButton,
-  PaintedCookedSkillet,
-  PaintedFaucetKnob,
-  PaintedFinishedDish,
   PaintedGuideRing,
   PaintedIcon,
   PaintedNoteFrame,
-  PaintedOiledSkillet,
-  PaintedPrepDish,
-  PaintedProgressBar,
-  PaintedWaterStream,
 } from './PaintedUI';
+import { ChopStation } from './stations/ChopStation';
+import { MixStation } from './stations/MixStation';
+import { PlateServeStation } from './stations/PlateServeStation';
+import { StoveStation } from './stations/StoveStation';
+import { WashStation } from './stations/WashStation';
 import { StepIcon } from './StepIcon';
-import { TransparentImg } from './TransparentImg';
 
 interface CookingStageProps {
   session: CookingSessionState;
@@ -90,20 +72,13 @@ export const CookingStage: React.FC<CookingStageProps> = ({
   onOpenBook,
   onToggleMute,
 }) => {
-  const [chopAnimId, setChopAnimId] = useState<string | null>(null);
   const [crackAnimId, setCrackAnimId] = useState<string | null>(null);
-  const [knifeSwing, setKnifeSwing] = useState(false);
   const [binHappy, setBinHappy] = useState(false);
-  const [pouringOil, setPouringOil] = useState(false);
-  const [stirWiggle, setStirWiggle] = useState(false);
-  const [bubbleBurstId, setBubbleBurstId] = useState<string | null>(null);
   const [dropGlow, setDropGlow] = useState(false);
   const [binGlow, setBinGlow] = useState(false);
 
   const dropZoneRef = useRef<HTMLDivElement | null>(null);
   const binZoneRef = useRef<HTMLDivElement | null>(null);
-  const stirDistRef = useRef(0);
-  const lastStirPosRef = useRef<{ x: number; y: number } | null>(null);
   const sessionRef = useRef(session);
   sessionRef.current = session;
   const advanceTimerRef = useRef<number | null>(null);
@@ -115,13 +90,6 @@ export const CookingStage: React.FC<CookingStageProps> = ({
       }
     };
   }, []);
-
-  useEffect(() => {
-    if (session.step !== 'saute') {
-      stirDistRef.current = 0;
-      lastStirPosRef.current = null;
-    }
-  }, [session.step]);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -205,32 +173,6 @@ export const CookingStage: React.FC<CookingStageProps> = ({
     if (res.stepCleared) scheduleStepAdvance(res.state, 920);
   };
 
-  const handleToggleWater = () => {
-    audio.unlock();
-    const res = toggleWater(session);
-    if (!res.changed) return;
-    audio.playWater();
-    onUpdateSession(res.state);
-    audio.speak(res.state.lastPhraseSpoken, { chirp: 'happy' });
-  };
-
-  const handleWash = (instanceId: string) => {
-    audio.unlock();
-    const res = washIngredient(session, instanceId);
-    if (!res.changed) {
-      onUpdateSession(res.state);
-      audio.speak(res.state.lastPhraseSpoken, { chirp: 'gentle' });
-      return;
-    }
-    setBubbleBurstId(instanceId);
-    window.setTimeout(() => setBubbleBurstId(null), 650);
-    audio.playWashClean();
-    setDropGlow(false);
-    onUpdateSession(res.state);
-    audio.speak(res.state.lastPhraseSpoken, { chirp: 'happy' });
-    if (res.stepCleared) scheduleStepAdvance(res.state, 950);
-  };
-
   const handleCrackEgg = (instanceId: string) => {
     audio.unlock();
     const res = crackEgg(session, instanceId);
@@ -257,159 +199,14 @@ export const CookingStage: React.FC<CookingStageProps> = ({
     if (res.stepCleared) scheduleStepAdvance(res.state, 820);
   };
 
-  const handlePlaceKnife = () => {
-    audio.unlock();
-    const res = placeKnifeOnBoard(session);
-    if (!res.changed) return;
-    audio.playPop();
-    setDropGlow(false);
-    onUpdateSession(res.state);
-    audio.speak(res.state.lastPhraseSpoken, { chirp: 'happy' });
-  };
-
-  const handleChop = (instanceId: string) => {
-    audio.unlock();
-    const res = chopIngredient(session, instanceId);
-    if (!res.changed) {
-      onUpdateSession(res.state);
-      audio.speak(res.state.lastPhraseSpoken, { chirp: 'gentle' });
-      return;
-    }
-    audio.playChop();
-    setChopAnimId(instanceId);
-    setKnifeSwing(true);
-    window.setTimeout(() => setChopAnimId(null), 260);
-    window.setTimeout(() => setKnifeSwing(false), 230);
-    onUpdateSession(res.state);
-    audio.speak(res.state.lastPhraseSpoken, { chirp: res.itemFinished ? 'happy' : 'curious' });
-  };
-
-  const handlePlacePrepItem = (instanceId: string) => {
-    audio.unlock();
-    const res = placePrepItem(session, instanceId);
-    if (!res.changed) return;
-    audio.playPick();
-    setDropGlow(false);
-    onUpdateSession(res.state);
-    audio.speak(res.state.lastPhraseSpoken, { chirp: 'happy' });
-    if (res.stepCleared) scheduleStepAdvance(res.state, 880);
-  };
-
-  const handleStoveOn = () => {
-    audio.unlock();
-    const res = turnOnStove(session);
-    if (!res.changed) return;
-    audio.playStoveClick();
-    onUpdateSession(res.state);
-    audio.speak(res.state.lastPhraseSpoken, { chirp: 'happy' });
-    if (res.stepCleared) scheduleStepAdvance(res.state, 920);
-  };
-
-  const handlePourOil = () => {
-    audio.unlock();
-    const res = pourOil(session);
-    if (!res.changed) return;
-    setPouringOil(true);
-    setDropGlow(false);
-    audio.playOilPour();
-    onUpdateSession(res.state);
-    audio.speak(res.state.lastPhraseSpoken, { chirp: 'happy' });
-    window.setTimeout(() => setPouringOil(false), 750);
-    if (res.stepCleared) scheduleStepAdvance(res.state, 1000);
-  };
-
-  const handleAddToPan = (instanceId: string) => {
-    audio.unlock();
-    const res = addIngredientToPan(session, instanceId);
-    if (!res.changed) return;
-    audio.playSizzle();
-    setDropGlow(false);
-    onUpdateSession(res.state);
-    audio.speak(res.state.lastPhraseSpoken, { chirp: 'happy' });
-  };
-
-  const triggerStirPulse = () => {
-    audio.unlock();
-    const current = sessionRef.current;
-    const res = stirPan(current);
-    if (!res.changed) {
-      if (res.state !== current) {
-        onUpdateSession(res.state);
-        audio.speak(res.state.lastPhraseSpoken, { chirp: 'gentle' });
-      }
-      return;
-    }
-    audio.playSizzle();
-    setStirWiggle(true);
-    window.setTimeout(() => setStirWiggle(false), 260);
-    onUpdateSession(res.state);
-    audio.speak(res.state.lastPhraseSpoken, { chirp: 'happy' });
-    if (res.stepCleared) scheduleStepAdvance(res.state, 980);
-  };
-
-  // Continuous drag-mixing inside the skillet!
-  const handleSpatulaDragMove = (inside: boolean, x: number, y: number) => {
-    setDropGlow(inside);
-    if (!inside) {
-      lastStirPosRef.current = null;
-      return;
-    }
-    if (!lastStirPosRef.current) {
-      lastStirPosRef.current = { x, y };
-      return;
-    }
-    const dist = Math.hypot(x - lastStirPosRef.current.x, y - lastStirPosRef.current.y);
-    if (dist > 4) {
-      stirDistRef.current += dist;
-      lastStirPosRef.current = { x, y };
-      if (stirDistRef.current >= 56) {
-        stirDistRef.current = 0;
-        triggerStirPulse();
-      }
-    }
-  };
-
-  const handlePlateItem = (instanceId: string) => {
-    audio.unlock();
-    const res = plateIngredient(session, instanceId);
-    if (!res.changed) return;
-    audio.playPick();
-    setDropGlow(false);
-    onUpdateSession(res.state);
-    audio.speak(res.state.lastPhraseSpoken, { chirp: 'happy' });
-  };
-
-  const handleGarnish = () => {
-    audio.unlock();
-    const res = sprinkleGarnish(session);
-    if (!res.changed) {
-      onUpdateSession(res.state);
-      audio.speak(res.state.lastPhraseSpoken, { chirp: 'gentle' });
-      return;
-    }
-    audio.playWashClean();
-    onUpdateSession(res.state);
-    if (res.stepCleared) scheduleStepAdvance(res.state, 550);
-  };
-
   const currentStepMeta = STEP_META[session.step];
-  const allAddedToPan = session.items.every((i) => i.addedToPan);
-  const allPlated = session.items.every((i) => i.plated);
-  const hasPaintedFinalDish = getFinishedDishCell(session.recipe) !== null;
-  const isSunnyEggStirFry = session.recipe.name.toLowerCase().includes('sunny egg rice');
 
   const sceneBg =
     session.step === 'pick'
       ? ASSETS.gardenFarmBg
       : session.step === 'wash'
-      ? ASSETS.sinkDryBg
+      ? ASSETS.sinkDryKnoblessBg
       : ASSETS.kitchenCounterBg;
-
-  const getVisualStateForPan = (item: StepItemState) => {
-    if (item.id === 'egg') return item.addedToPan ? 'cooked' : 'cracked';
-    if (INGREDIENTS[item.id].prepAction === 'chop') return 'chopped';
-    return 'raw';
-  };
 
   const renderScene = () => {
     switch (session.step) {
@@ -575,140 +372,17 @@ export const CookingStage: React.FC<CookingStageProps> = ({
       }
 
       // ======================================================================
-      // STEP 2: DRY SINK — DIRTY ITEMS ON LEFT TRAY, REAL TURNING KNOB,
-      // REAL PAINTED WATER STREAM FROM FAUCET SPOUT TIP!
+      // STEP 2: DRY SINK — Extracted tactile WashStation (Phase 3)
       // ======================================================================
-      case 'wash': {
-        const washableItems = session.items.filter((i) => INGREDIENTS[i.id].needsWash);
-        const dirtyItems = washableItems.filter((i) => !i.washed);
-        const cleanItems = washableItems.filter((i) => i.washed);
-
+      case 'wash':
         return (
-          <div className="relative w-full h-full" onClick={handleStageMistake}>
-            <div
-              className="pointer-events-none fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20"
-              style={SCENE_LOCK_STYLE}
-            >
-              {/* LEFT SIDE slatted cream dish tray holds waiting MUDDY items (+ clean sparkles!) */}
-              <div
-                className="pointer-events-none absolute left-[8.5%] top-[33%] w-[28.5%] h-[46%] flex flex-col items-center justify-center gap-2 sm:gap-3"
-                aria-label="Sink Left Tray"
-              >
-                {dirtyItems.length > 0 && (
-                  <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-                    {dirtyItems.map((item) => {
-                      const def = INGREDIENTS[item.id];
-                      const showHelper =
-                        session.helperActive && session.helperTarget === item.instanceId;
-                      return (
-                        <div key={item.instanceId} className="relative flex flex-col items-center">
-                          <DraggableProp
-                            dropZoneRef={dropZoneRef}
-                            onDropInZone={() => handleWash(item.instanceId)}
-                            onTap={() => handleWash(item.instanceId)}
-                            onDragMoveInZone={(inside) => setDropGlow(inside)}
-                            ariaLabel={`Drag muddy ${def.name} under the water`}
-                          >
-                            <div className="drop-shadow-[0_10px_6px_rgba(82,30,26,0.28)] w-[clamp(62px,15vh,98px)] h-[clamp(62px,15vh,98px)] flex items-center justify-center [&>img]:!w-full [&>img]:!h-full">
-                              <IngredientArt id={item.id} size={96} state="dirty" />
-                            </div>
-                          </DraggableProp>
-                          {showHelper && (
-                            <div className="absolute -top-14 left-1/2 -translate-x-1/2">
-                              <HelperHand label="Wash!" />
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {cleanItems.length > 0 && (
-                  <div className="pointer-events-none flex flex-wrap items-center justify-center gap-2">
-                    {cleanItems.map((item) => (
-                      <div
-                        key={item.instanceId}
-                        className="relative anim-slice drop-shadow-[0_6px_4px_rgba(82,30,26,0.2)] w-[clamp(52px,12vh,82px)] h-[clamp(52px,12vh,82px)] flex items-center justify-center [&>img]:!w-full [&>img]:!h-full"
-                      >
-                        <IngredientArt id={item.id} size={80} state="clean" />
-                        <PaintedIcon
-                          name="sparkles"
-                          size={22}
-                          className="absolute -top-1 -right-1 drop-shadow"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* REAL hand-painted aqua water stream pouring directly from the chrome faucet spout mouth */}
-              {session.waterOn && (
-                <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-                  <div
-                    className="absolute"
-                    style={{
-                      left: '44%',
-                      top: '46%',
-                      width: '44%',
-                      height: '38%',
-                      background:
-                        'radial-gradient(ellipse closest-side at 52% 52%, rgba(168,232,255,0.62) 0%, rgba(114,204,244,0.34) 58%, rgba(114,204,244,0) 100%)',
-                    }}
-                  />
-                  <PaintedWaterStream
-                    className="absolute -translate-x-1/2"
-                    style={{
-                      left: '67.9%',
-                      top: '30.5%',
-                      width: '12.5%',
-                      height: '42%',
-                    }}
-                  />
-                </div>
-              )}
-
-              {/* Sink basin drop zone directly underneath the painted faucet stream */}
-              <div
-                ref={dropZoneRef}
-                className="pointer-events-none absolute left-[46%] top-[33%] w-[38%] h-[44%] flex items-center justify-center"
-                aria-label="Sink Water Stream"
-              >
-                {dropGlow && (
-                  <PaintedGuideRing className="absolute inset-0 w-full h-full" />
-                )}
-                {bubbleBurstId && (
-                  <div className="pointer-events-none flex gap-3" aria-hidden="true">
-                    <PaintedIcon name="sparkles" size={44} className="drop-shadow anim-slice" />
-                  </div>
-                )}
-                {dirtyItems.length === 0 && (
-                  <PaintedIcon name="sparkles" size={50} className="drop-shadow anim-slice" />
-                )}
-              </div>
-
-              {/* REAL animated rotating coral-red rotary faucet KNOB */}
-              <button
-                type="button"
-                onClick={handleToggleWater}
-                className="pointer-events-auto absolute left-[79.6%] top-[13.2%] w-[10.8%] h-[19.4%] min-w-[48px] min-h-[48px] flex items-center justify-center cursor-pointer transition-transform hover:scale-105 active:scale-95"
-                aria-label={session.waterOn ? 'Faucet knob is on' : 'Turn coral faucet knob on'}
-              >
-                <PaintedFaucetKnob turnedOn={session.waterOn} />
-                {!session.waterOn && (
-                  <PaintedGuideRing className="absolute -inset-2.5 w-[calc(100%+20px)] h-[calc(100%+20px)]" />
-                )}
-              </button>
-              {(!session.waterOn || (session.helperActive && session.helperTarget === 'knob')) && (
-                <div className="pointer-events-none absolute left-[82.6%] top-[31.5%]">
-                  <HelperHand label={session.waterOn ? undefined : 'Turn!'} />
-                </div>
-              )}
-            </div>
-          </div>
+          <WashStation
+            session={session}
+            onUpdateSession={onUpdateSession}
+            onStepCleared={(finalState) => scheduleStepAdvance(finalState, 900)}
+            onStageMistake={handleStageMistake}
+          />
         );
-      }
 
       // ======================================================================
       // STEP 3: CRACK FRESH FARM EGG & TOSS SHELLS RIGHT HERE!
@@ -816,546 +490,64 @@ export const CookingStage: React.FC<CookingStageProps> = ({
       }
 
       // ======================================================================
-      // STEP 4: CHOP & PREP — ONE INGREDIENT AT A TIME!
-      // Whole -> REAL mid-cut -> REAL cut pieces -> drag to cream prep dish!
-      // Real scraps (only for foods that actually have them!) are tossed into
-      // the green compost bin right beside the board on the SAME screen!
+      // STEP 4: CHOP & PREP — Extracted tactile ChopStation (Phase 3)
       // ======================================================================
-      case 'chop': {
-        const activeItem = getActiveChopItem(session);
-        const preppedItems = session.items.filter(
-          (i) => INGREDIENTS[i.id].prepAction === 'chop' && i.prepPlaced
-        );
-        const activeDef = activeItem ? INGREDIENTS[activeItem.id] : null;
-        const isCutFinished = activeItem
-          ? activeItem.chopsDone >= activeItem.chopsNeeded
-          : false;
-        const showActiveScrap = Boolean(
-          activeItem && activeDef?.hasScrap && isCutFinished && !activeItem.scrapCleared
-        );
-
-        const activeVisualState = !activeItem
-          ? 'raw'
-          : activeItem.chopsDone === 0
-          ? 'raw'
-          : activeItem.chopsDone < activeItem.chopsNeeded
-          ? 'midcut'
-          : 'chopped';
-
+      case 'chop':
         return (
-          <div
-            className="w-full h-full flex items-center justify-center gap-4 sm:gap-8 px-4 sm:px-8"
-            onClick={handleStageMistake}
-          >
-            {/* Smiling green compost bin sits right beside the board whenever a veggie creates scraps */}
-            {activeDef?.hasScrap && (
-              <div
-                ref={binZoneRef}
-                className={`relative shrink-0 flex items-center justify-center transition-transform ${
-                  binGlow ? 'scale-110' : ''
-                }`}
-                aria-label="Smiling Green Compost Bin"
-              >
-                {binGlow && (
-                  <PaintedGuideRing className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)]" />
-                )}
-                <CompostBinArt size={140} happy={binHappy || binGlow} />
-              </div>
-            )}
-
-            {/* Wooden chopping board holding ONLY ONE ingredient at a time! */}
-            <div
-              ref={dropZoneRef}
-              className={`relative flex items-center justify-center h-[min(56vh,390px)] max-w-[54vw] aspect-[4/3] transition-transform ${
-                !session.knifeReady && dropGlow ? 'scale-[1.03]' : ''
-              }`}
-              aria-label="Chopping Board"
-            >
-              <TransparentImg
-                src={ASSETS.woodenBoard}
-                alt="Wooden cutting board"
-                clearEnclosedWhite
-                className="pointer-events-none absolute inset-0 w-full h-full object-contain drop-shadow-[0_14px_10px_rgba(82,30,26,0.24)]"
-              />
-
-              {activeItem && activeDef && (
-                <div className="relative z-10 flex items-center justify-center gap-4 pl-[22%] pr-[8%]">
-                  {/* Active item on the board: chop until finished, then DRAG cut pieces to the cream prep dish! */}
-                  {!activeItem.prepPlaced && (
-                    <div className="relative flex flex-col items-center">
-                      {!isCutFinished ? (
-                        <button
-                          type="button"
-                          onClick={() => handleChop(activeItem.instanceId)}
-                          className={`relative transition-transform cursor-pointer hover:scale-105 active:scale-95 ${
-                            chopAnimId === activeItem.instanceId ? 'anim-slice' : ''
-                          }`}
-                          aria-label={`Chop ${activeDef.name}`}
-                        >
-                          <div className="drop-shadow-[0_10px_6px_rgba(82,30,26,0.28)]">
-                            <IngredientArt
-                              id={activeItem.id}
-                              size={164}
-                              state={activeVisualState}
-                            />
-                          </div>
-                        </button>
-                      ) : (
-                        <DraggableProp
-                          dropZoneSelector="[data-prep-dish='true']"
-                          onDropInZone={() => handlePlacePrepItem(activeItem.instanceId)}
-                          onTap={() => handlePlacePrepItem(activeItem.instanceId)}
-                          onDragMoveInZone={(inside) => setDropGlow(inside)}
-                          ariaLabel={`Drag sliced ${activeDef.name} to cream dish`}
-                        >
-                          <div className="drop-shadow-[0_10px_6px_rgba(82,30,26,0.28)] anim-slice">
-                            <IngredientArt
-                              id={activeItem.id}
-                              size={146}
-                              state="chopped"
-                            />
-                          </div>
-                        </DraggableProp>
-                      )}
-                      {session.helperActive &&
-                        (session.helperTarget === activeItem.instanceId ||
-                          session.helperTarget === `${activeItem.instanceId}-prep`) && (
-                          <div className="absolute -top-14 left-1/2 -translate-x-1/2">
-                            <HelperHand label={isCutFinished ? 'Dish!' : 'Chop!'} />
-                          </div>
-                        )}
-                    </div>
-                  )}
-
-                  {/* Real painted scrap appears right on the board corner ONLY AFTER cutting! */}
-                  {showActiveScrap && (
-                    <div className="relative anim-slice">
-                      <DraggableProp
-                        dropZoneRef={binZoneRef}
-                        onDropInZone={() => handleClearScrap(activeItem.instanceId)}
-                        onTap={() => handleClearScrap(activeItem.instanceId)}
-                        onDragMoveInZone={(inside) => setBinGlow(inside)}
-                        ariaLabel={`Drag ${activeDef.scrapName} to compost bin`}
-                      >
-                        <div className="drop-shadow-[0_8px_5px_rgba(82,30,26,0.24)]">
-                          <IngredientArt id={activeItem.id} state="scrap" size={96} />
-                        </div>
-                      </DraggableProp>
-                      {session.helperActive &&
-                        session.helperTarget === `${activeItem.instanceId}-scrap` && (
-                          <div className="absolute -top-14 left-1/2 -translate-x-1/2">
-                            <HelperHand label="Bin!" />
-                          </div>
-                        )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {session.knifeReady && (
-                <div
-                  className={`pointer-events-none absolute -top-6 right-4 z-20 drop-shadow-[0_10px_8px_rgba(82,30,26,0.28)] ${
-                    knifeSwing ? 'anim-knife-chop' : '-rotate-12'
-                  }`}
-                >
-                  <KnifeArt size={140} />
-                </div>
-              )}
-            </div>
-
-            {/* Right side: Knife to drag onto board, OR scalloped cream prep dish collecting finished slices! */}
-            {!session.knifeReady ? (
-              <div className="relative flex flex-col items-center">
-                <DraggableProp
-                  dropZoneRef={dropZoneRef}
-                  onDropInZone={handlePlaceKnife}
-                  onTap={handlePlaceKnife}
-                  onDragMoveInZone={(inside) => setDropGlow(inside)}
-                  ariaLabel="Drag knife to cutting board"
-                >
-                  <div className="drop-shadow-[0_12px_8px_rgba(82,30,26,0.28)]">
-                    <KnifeArt size={156} />
-                  </div>
-                </DraggableProp>
-                {session.helperActive && session.helperTarget === 'knife' && (
-                  <div className="absolute -top-14 left-1/2 -translate-x-1/2">
-                    <HelperHand label="Board!" />
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div
-                data-prep-dish="true"
-                className={`relative shrink-0 w-[min(32vh,190px)] h-[min(32vh,190px)] flex items-center justify-center transition-transform ${
-                  isCutFinished && dropGlow ? 'scale-110' : ''
-                }`}
-                aria-label="Cream Prep Dish"
-              >
-                <PaintedPrepDish
-                  size={186}
-                  className="drop-shadow-[0_12px_10px_rgba(82,30,26,0.24)]"
-                />
-                {isCutFinished && !activeItem?.prepPlaced && (
-                  <PaintedGuideRing className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)]" />
-                )}
-                <div className="pointer-events-none absolute inset-0 flex flex-wrap items-center justify-center -mt-3">
-                  {preppedItems.map((p) => (
-                    <div key={p.instanceId} className="anim-slice -m-4 drop-shadow">
-                      <IngredientArt id={p.id} state="chopped" size={68} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          <ChopStation
+            session={session}
+            onUpdateSession={onUpdateSession}
+            onStepCleared={(finalState) => scheduleStepAdvance(finalState, 880)}
+            onStageMistake={handleStageMistake}
+          />
         );
-      }
 
       // ======================================================================
-      // STEP 5: TURN ON STOVE
+      // STEPS 5 & 6: SPLIT BURNER, SKILLET, DIAL & HELD OIL POUR (Phase 4)
       // ======================================================================
       case 'stove':
-        return (
-          <div
-            className="w-full h-full flex items-center justify-center px-4"
-            onClick={handleStageMistake}
-          >
-            <div className="relative h-[min(58vh,370px)] max-w-[78vw] aspect-[4/3] flex items-center justify-center">
-              <TransparentImg
-                src={ASSETS.stoveSkillet}
-                alt="Induction stove and skillet"
-                clearEnclosedWhite
-                className="pointer-events-none w-full h-full object-contain drop-shadow-[0_14px_12px_rgba(82,30,26,0.24)]"
-              />
-              {session.stoveOn && (
-                <PaintedGuideRing className="absolute top-[19%] left-[29%] w-[42%] h-[46%]" />
-              )}
-              <button
-                type="button"
-                onClick={handleStoveOn}
-                className="absolute bottom-[14%] right-[31%] w-[14%] h-[18%] min-w-[46px] min-h-[46px] rounded-full cursor-pointer transition-transform hover:scale-110 active:scale-95 flex items-center justify-center"
-                aria-label={session.stoveOn ? 'Stove is warm' : 'Turn stove knob on'}
-              >
-                {!session.stoveOn && (
-                  <PaintedGuideRing className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)]" />
-                )}
-              </button>
-              {(!session.stoveOn || session.helperActive) && (
-                <div className="absolute bottom-[28%] right-[23%]">
-                  <HelperHand label={session.stoveOn ? undefined : 'On!'} />
-                </div>
-              )}
-            </div>
-          </div>
-        );
-
-      // ======================================================================
-      // STEP 6: POUR OIL -> REAL PAINTED OILED SKILLET STATE!
-      // ======================================================================
       case 'oil':
         return (
-          <div
-            className="w-full h-full flex items-center justify-center gap-8 sm:gap-14 px-6"
-            onClick={handleStageMistake}
-          >
-            <div
-              ref={dropZoneRef}
-              className={`relative h-[min(56vh,360px)] max-w-[55vw] aspect-[4/3] flex items-center justify-center transition-transform ${
-                dropGlow ? 'scale-105' : ''
-              }`}
-              aria-label="Warm Skillet"
-            >
-              {session.oilAdded ? (
-                <PaintedOiledSkillet className="drop-shadow-[0_14px_12px_rgba(82,30,26,0.24)] anim-slice" />
-              ) : (
-                <TransparentImg
-                  src={ASSETS.stoveSkillet}
-                  alt="Warm skillet"
-                  clearEnclosedWhite
-                  className="pointer-events-none w-full h-full object-contain drop-shadow-[0_14px_12px_rgba(82,30,26,0.24)]"
-                />
-              )}
-              {dropGlow && (
-                <PaintedGuideRing className="absolute inset-0 w-full h-full" />
-              )}
-            </div>
-
-            <div className="relative flex flex-col items-center">
-              <DraggableProp
-                dropZoneRef={dropZoneRef}
-                onDropInZone={handlePourOil}
-                onTap={handlePourOil}
-                onDragMoveInZone={(inside) => setDropGlow(inside)}
-                disabled={session.oilAdded}
-                ariaLabel="Drag golden oil bottle over the skillet"
-              >
-                <div className="drop-shadow-[0_12px_8px_rgba(82,30,26,0.28)]">
-                  <OilBottleArt size={152} pouring={pouringOil} />
-                </div>
-              </DraggableProp>
-              {session.helperActive && (
-                <div className="absolute -top-14 left-1/2 -translate-x-1/2">
-                  <HelperHand label="Oil!" />
-                </div>
-              )}
-            </div>
-          </div>
+          <StoveStation
+            session={session}
+            onUpdateSession={onUpdateSession}
+            onStepCleared={(finalState) => scheduleStepAdvance(finalState, 880)}
+            onStageMistake={handleStageMistake}
+          />
         );
 
       // ======================================================================
-      // STEP 7: COOK & DRAG-TO-MIX!
-      // Starts with REAL painted oiled skillet; prepped dishes neatly laid out;
-      // dragging the wooden spatula back & forth inside the pan mixes it into
-      // the cooked state!
+      // STEP 7: COOK / FLIP / SEASON / SCOOP OR BLEND / WHISK (Phase 4)
       // ======================================================================
-      case 'saute': {
-        const waitingItems = session.items.filter((i) => !i.addedToPan);
-        const showPaintedCookedPan =
-          isSunnyEggStirFry && session.stirCount >= session.stirTarget;
+      case 'saute':
+        return session.recipe.cookingStyle === 'blend' ? (
+          <MixStation
+            session={session}
+            onUpdateSession={onUpdateSession}
+            onStepCleared={(finalState) => scheduleStepAdvance(finalState, 880)}
+            onStageMistake={handleStageMistake}
+          />
+        ) : (
+          <StoveStation
+            session={session}
+            onUpdateSession={onUpdateSession}
+            onStepCleared={(finalState) => scheduleStepAdvance(finalState, 880)}
+            onStageMistake={handleStageMistake}
+          />
+        );
 
+      // ======================================================================
+      // STEP 8: FREE PLATE, DRIZZLE, GARNISH & SLIDE TO CAPYBARA (Phase 4)
+      // ======================================================================
+      case 'plate':
         return (
-          <div
-            className="w-full h-full flex items-center justify-center gap-4 sm:gap-10 px-4 sm:px-10"
-            onClick={handleStageMistake}
-          >
-            {!allAddedToPan && (
-              <div className="grid grid-cols-2 gap-2 max-w-[220px]">
-                {waitingItems.map((item) => {
-                  const def = INGREDIENTS[item.id];
-                  const showHelper =
-                    session.helperActive && session.helperTarget === item.instanceId;
-                  return (
-                    <div key={item.instanceId} className="relative">
-                      <DraggableProp
-                        dropZoneRef={dropZoneRef}
-                        onDropInZone={() => handleAddToPan(item.instanceId)}
-                        onTap={() => handleAddToPan(item.instanceId)}
-                        onDragMoveInZone={(inside) => setDropGlow(inside)}
-                        ariaLabel={`Drag ${def.name} dish into skillet`}
-                      >
-                        <div className="relative w-20 h-20 sm:w-24 sm:h-24 flex items-center justify-center drop-shadow-[0_6px_4px_rgba(82,30,26,0.22)]">
-                          <PrepBowlArt
-                            size={92}
-                            className="pointer-events-none absolute inset-0 w-full h-full"
-                          />
-                          <div className="relative z-10 -mt-2">
-                            <IngredientArt
-                              id={item.id}
-                              state={getVisualStateForPan(item)}
-                              size={56}
-                            />
-                          </div>
-                        </div>
-                      </DraggableProp>
-                      {showHelper && (
-                        <div className="absolute -top-12 left-1/2 -translate-x-1/2">
-                          <HelperHand label="Add!" />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Painted Oiled Skillet -> sizzling ingredients -> Painted Cooked Stir-Fry Skillet */}
-            <div
-              ref={dropZoneRef}
-              className={`relative h-[min(56vh,365px)] max-w-[55vw] aspect-[4/3] flex items-center justify-center transition-transform ${
-                dropGlow ? 'scale-105' : ''
-              } ${stirWiggle ? 'rotate-2 scale-[1.02]' : ''}`}
-              aria-label="Hot Oiled Skillet"
-            >
-              {showPaintedCookedPan ? (
-                <PaintedCookedSkillet className="drop-shadow-[0_14px_12px_rgba(82,30,26,0.26)] anim-slice" />
-              ) : (
-                <>
-                  <PaintedOiledSkillet className="drop-shadow-[0_14px_12px_rgba(82,30,26,0.26)]" />
-                  <div className="pointer-events-none absolute top-[20%] left-[29%] w-[38%] h-[42%] rounded-full flex flex-wrap items-center justify-center content-center overflow-hidden">
-                    {session.items
-                      .filter((i) => i.addedToPan)
-                      .map((item) => (
-                        <div
-                          key={item.instanceId}
-                          className={stirWiggle ? 'anim-slice -m-3' : '-m-3'}
-                        >
-                          <IngredientArt
-                            id={item.id}
-                            state={getVisualStateForPan(item)}
-                            size={58}
-                          />
-                        </div>
-                      ))}
-                  </div>
-                </>
-              )}
-              {dropGlow && allAddedToPan && (
-                <PaintedGuideRing className="absolute top-[10%] left-[22%] w-[52%] h-[62%]" />
-              )}
-              {session.items.some((i) => i.addedToPan) && (
-                <div className="pointer-events-none absolute top-[5%] left-[36%] flex gap-6">
-                  <span className="w-7 h-7 rounded-full bg-white/85 anim-steam" />
-                  <span
-                    className="w-6 h-6 rounded-full bg-white/80 anim-steam"
-                    style={{ animationDelay: '0.55s' }}
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* DRAG the wooden spatula across the skillet to actually MIX! */}
-            <div className="relative flex flex-col items-center gap-2">
-              <DraggableProp
-                dropZoneRef={dropZoneRef}
-                onDropInZone={triggerStirPulse}
-                onDragMoveInZone={handleSpatulaDragMove}
-                ariaLabel="Drag wooden spatula inside skillet to mix"
-                className={stirWiggle ? 'rotate-12' : ''}
-              >
-                <div className="drop-shadow-[0_12px_8px_rgba(82,30,26,0.28)]">
-                  <SpatulaArt size={146} />
-                </div>
-              </DraggableProp>
-              <PaintedProgressBar
-                value={session.stirTarget > 0 ? session.stirCount / session.stirTarget : 0}
-                variant={session.stirCount >= session.stirTarget ? 'sage' : 'butter'}
-                className="w-32 h-8"
-                ariaLabel="Mix progress"
-              />
-              {session.helperActive && session.helperTarget === 'spatula' && (
-                <div className="absolute -top-14 left-1/2 -translate-x-1/2">
-                  <HelperHand label="Mix!" />
-                </div>
-              )}
-            </div>
-          </div>
+          <PlateServeStation
+            session={session}
+            onUpdateSession={onUpdateSession}
+            onStepCleared={(finalState) => scheduleStepAdvance(finalState, 520)}
+            onStageMistake={handleStageMistake}
+          />
         );
-      }
-
-      // ======================================================================
-      // STEP 8: FINAL PLATING — REAL PAINTED FINISHED DISH!
-      // ======================================================================
-      case 'plate': {
-        const unplated = session.items.filter((i) => !i.plated);
-        const platedCount = session.items.filter((i) => i.plated).length;
-        const dishReveal = session.items.length > 0 ? platedCount / session.items.length : 0;
-
-        return (
-          <div
-            className="w-full h-full flex items-center justify-around gap-5 px-6 sm:px-14"
-            onClick={handleStageMistake}
-          >
-            {!allPlated && (
-              <div className="flex flex-wrap items-center justify-center gap-3 max-w-[320px]">
-                {unplated.map((item) => {
-                  const def = INGREDIENTS[item.id];
-                  const showHelper =
-                    session.helperActive && session.helperTarget === item.instanceId;
-                  return (
-                    <div key={item.instanceId} className="relative flex flex-col items-center">
-                      <DraggableProp
-                        dropZoneRef={dropZoneRef}
-                        onDropInZone={() => handlePlateItem(item.instanceId)}
-                        onTap={() => handlePlateItem(item.instanceId)}
-                        onDragMoveInZone={(inside) => setDropGlow(inside)}
-                        ariaLabel={`Drag cooked ${def.name} to plate`}
-                      >
-                        <div className="drop-shadow-[0_10px_6px_rgba(82,30,26,0.26)]">
-                          <IngredientArt
-                            id={item.id}
-                            state={item.id === 'egg' ? 'cooked' : 'chopped'}
-                            size={92}
-                          />
-                        </div>
-                      </DraggableProp>
-                      {showHelper && (
-                        <div className="absolute -top-14 left-1/2 -translate-x-1/2">
-                          <HelperHand label="Plate!" />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            <div
-              ref={dropZoneRef}
-              className={`relative flex items-center justify-center w-[min(56vh,340px)] h-[min(56vh,340px)] min-w-[176px] min-h-[176px] transition-transform ${
-                dropGlow ? 'scale-105' : ''
-              }`}
-              aria-label="Serving Plate"
-            >
-              {dropGlow && (
-                <PaintedGuideRing className="absolute -inset-3 w-[calc(100%+24px)] h-[calc(100%+24px)]" />
-              )}
-              {hasPaintedFinalDish ? (
-                <div className="relative w-full h-full flex items-center justify-center">
-                  {/* Empty scalloped base underneath until food is plated */}
-                  <TransparentImg
-                    src={ASSETS.servingPlate}
-                    alt=""
-                    className={`pointer-events-none absolute inset-0 w-full h-full object-contain drop-shadow-[0_14px_10px_rgba(82,30,26,0.26)] transition-opacity duration-300 ${
-                      allPlated ? 'opacity-0' : 'opacity-100'
-                    }`}
-                  />
-                  {platedCount > 0 && (
-                    <div
-                      className="transition-all duration-300 drop-shadow-[0_14px_10px_rgba(82,30,26,0.26)]"
-                      style={{
-                        opacity: Math.max(0.45, dishReveal),
-                        transform: `scale(${0.76 + dishReveal * 0.24})`,
-                      }}
-                    >
-                      <PaintedFinishedDish recipe={session.recipe} size={290} />
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <>
-                  <TransparentImg
-                    src={ASSETS.servingPlate}
-                    alt=""
-                    className="pointer-events-none absolute inset-0 w-full h-full object-contain drop-shadow-[0_14px_10px_rgba(82,30,26,0.26)]"
-                  />
-                  <div className="relative z-10 flex flex-wrap items-center justify-center max-w-[66%]">
-                    {session.items
-                      .filter((i) => i.plated)
-                      .map((item) => (
-                        <div key={item.instanceId} className="anim-slice -m-2 drop-shadow">
-                          <IngredientArt
-                            id={item.id}
-                            state={item.id === 'egg' ? 'cooked' : 'chopped'}
-                            size={86}
-                          />
-                        </div>
-                      ))}
-                  </div>
-                </>
-              )}
-            </div>
-
-            <div className="relative">
-              <PaintedButton
-                variant={allPlated ? 'butter' : 'pink'}
-                onClick={handleGarnish}
-                className={`w-36 sm:w-44 h-16 sm:h-[72px] text-lg sm:text-xl ${
-                  allPlated ? '' : 'opacity-65'
-                }`}
-                aria-label="Serve dish to Chef Capybara"
-              >
-                <PaintedIcon name="sparkles" size={24} />
-                <span>Serve!</span>
-              </PaintedButton>
-              {session.helperActive && session.helperTarget === 'serve' && (
-                <div className="absolute -top-14 left-1/2 -translate-x-1/2">
-                  <HelperHand label="Serve!" />
-                </div>
-              )}
-            </div>
-          </div>
-        );
-      }
     }
   };
 
@@ -1472,11 +664,7 @@ export const CookingStage: React.FC<CookingStageProps> = ({
         >
           <PaintedBadge variant="avatar" className="w-11 h-11 sm:w-12 sm:h-12 p-1">
             <span className="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
-              <TransparentImg
-                src={ASSETS.chefCapybaraHappy}
-                alt="Chef Capybara"
-                className="w-full h-full object-cover scale-115 translate-y-0.5"
-              />
+              <ChefCapybara mood={session.helperActive ? 'helper' : 'idle'} size={42} />
             </span>
           </PaintedBadge>
           <div className="min-w-0 flex-1">

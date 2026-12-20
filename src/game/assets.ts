@@ -3,14 +3,12 @@ export const ASSETS = {
   titleKitchenBg: '/src/assets/images/title_kitchen_bg_1797778635886.jpg',
   kitchenCounterBg: '/src/assets/images/kitchen_counter_bg_1797777450477.jpg',
   gardenFarmBg: '/src/assets/images/garden_farm_bg_1797779636264.jpg',
-  sinkDryBg: '/src/assets/images/sink_dry_bg_1797779638197.jpg',
+  sinkDryKnoblessBg: '/src/assets/images/sink_dry_knobless_1797788015593.jpg',
   diningCapyBg: '/src/assets/images/dining_capy_bg_1797778637654.jpg',
   recipeBookBg: '/src/assets/images/recipe_book_bg_1797777452595.jpg',
 
   // Individual painted props (white BG stripped via TransparentImg)
-  chefCapybaraHappy: '/src/assets/images/chef_capybara_happy_1797777450579.jpg',
   woodenBoard: '/src/assets/images/wooden_board_prop_1797777451906.jpg',
-  stoveSkillet: '/src/assets/images/stove_skillet_prop_1797777453928.jpg',
   servingPlate: '/src/assets/images/serving_plate_prop_1797778639616.jpg',
 
   // Painted sprite sheets (sliced & alpha-cut via SpriteCrop)
@@ -21,8 +19,7 @@ export const ASSETS = {
   paintedVeggiesGardenB: '/src/assets/images/painted_veggies_garden_b_1797779639546.jpg',
   paintedScrapsPantryC: '/src/assets/images/painted_scraps_pantry_c_1797779641790.jpg',
 
-  // Hand-drawn UI kit, step icons, prop states, mid-cut states, clean/dirty & finished dishes
-  uiHanddrawnSheet: '/src/assets/images/ui_handdrawn_sheet_1797782220657.jpg',
+  // Step icons, prop states, mid-cut states, clean/dirty & finished dishes
   stepIconsSheet: '/src/assets/images/step_icons_sheet_1797782219216.jpg',
   propsStatesSheet: '/src/assets/images/props_states_sheet_1797782222532.jpg',
   cutStatesSheet: '/src/assets/images/cut_states_sheet_1797782221710.jpg',
@@ -84,5 +81,61 @@ export const UI_ASSETS = {
   badgeButter: '/assets/ui/badge_butter.png',
   badgeScallop: '/assets/ui/badge_scallop.png',
   badgeStitched: '/assets/ui/badge_stitched.png',
+} as const;
+
+export const PROPS_ASSETS = {
+  peeler: '/assets/props/peeler.png',
+  bowlSage: '/assets/props/bowl_sage.png',
+  bowlBlush: '/assets/props/bowl_blush.png',
+  bowlButter: '/assets/props/bowl_butter.png',
+  bowlSky: '/assets/props/bowl_sky.png',
+  fxFoam: '/assets/props/fx_foam.png',
+  fxDroplet: '/assets/props/fx_droplet.png',
+  fxPeelSliver: '/assets/props/fx_peel_sliver.png',
+  fxCrumbs: '/assets/props/fx_crumbs.png',
+  // Phase 4: split induction burner, dial, skillet, tools & effect stickers
+  burnerBase: '/assets/props/burner_base.png',
+  burnerCoil: '/assets/props/burner_coil.png',
+  stoveDial: '/assets/props/stove_dial.png',
+  skilletEmpty: '/assets/props/skillet_empty.png',
+  mixingBowl: '/assets/props/mixing_bowl.png',
+  toolWhisk: '/assets/props/tool_whisk.png',
+  toolShaker: '/assets/props/tool_shaker.png',
+  toolSauceBottle: '/assets/props/tool_sauce_bottle.png',
+  toolSkimmer: '/assets/props/tool_skimmer.png',
+  fxOilStream: '/assets/props/fx_oil_stream.png',
+  fxOilPuddle: '/assets/props/fx_oil_puddle.png',
+  fxSteamCurl: '/assets/props/fx_steam_curl.png',
+  fxSeasoning: '/assets/props/fx_seasoning.png',
+} as const;
+
+export const CHARACTER_ASSETS = {
+  capyHappy: '/assets/characters/capy_happy.png',
+  capyBlink: '/assets/characters/capy_blink.png',
+  capyMunch: '/assets/characters/capy_munch.png',
+} as const;
+
+export const INGREDIENT_ASSETS = {
+  onion: '/assets/ingredients/onion.png',
+  garlic: '/assets/ingredients/garlic.png',
+  radish: '/assets/ingredients/radish.png',
+  lettuce: '/assets/ingredients/lettuce.png',
+  cucumber: '/assets/ingredients/cucumber.png',
+  bokchoy: '/assets/ingredients/bokchoy.png',
+  cabbage: '/assets/ingredients/cabbage.png',
+  peas: '/assets/ingredients/peas.png',
+  noodle: '/assets/ingredients/noodle.png',
+  tofu: '/assets/ingredients/tofu.png',
+  peach: '/assets/ingredients/peach.png',
+  blueberry: '/assets/ingredients/blueberry.png',
+  mango: '/assets/ingredients/mango.png',
+  avocado: '/assets/ingredients/avocado.png',
+  lemon: '/assets/ingredients/lemon.png',
+  cocoa: '/assets/ingredients/cocoa.png',
+  oats: '/assets/ingredients/oats.png',
+  scrapBroccoli: '/assets/ingredients/scrap_broccoli.png',
+  scrapPotato: '/assets/ingredients/scrap_potato.png',
+  scrapOnion: '/assets/ingredients/scrap_onion.png',
+  starfruitClean: '/assets/ingredients/starfruit_clean.png',
 } as const;
 
