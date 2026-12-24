@@ -35,11 +35,22 @@ export async function cutout(file) {
     if (i < w * (h - 1)) push(i + w);
   }
   for (let i = 0; i < w * h; i++) if (seen[i]) data[i * 4 + 3] = 0;
-  // Soften the one-pixel rim and pull the background colour out of it.
-  for (let i = 0; i < w * h; i++) {
-    if (seen[i]) continue;
-    const x = i % w;
-    if ((x && seen[i - 1]) || (x < w - 1 && seen[i + 1]) || seen[i - w] || seen[i + w]) data[i * 4 + 3] = Math.min(255, Math.round((far(i) / 120) * 255));
+  // The rim is a blend of ink and background: work out how much of each and keep only the ink.
+  const ink = [75, 29, 27], span = Math.max(...bg.map((v, c) => Math.abs(v - ink[c])));
+  let edge = seen;
+  for (let ring = 0; ring < 3; ring++) {
+    const grown = Uint8Array.from(edge);
+    for (let i = 0; i < w * h; i++) {
+      if (edge[i]) continue;
+      const x = i % w;
+      if (!((x && edge[i - 1]) || (x < w - 1 && edge[i + 1]) || edge[i - w] || edge[i + w])) continue;
+      grown[i] = 1;
+      const a = Math.min(1, far(i) / span);
+      if (a > 0.97) continue;
+      for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.max(0, Math.min(255, Math.round((data[i * 4 + c] - (1 - a) * bg[c]) / Math.max(a, 0.05))));
+      data[i * 4 + 3] = Math.round(a * 255);
+    }
+    edge = grown;
   }
   return sharp(data, { raw: { width: w, height: h, channels: 4 } }).trim({ background: '#0000', threshold: 4 }).png().toBuffer();
 }

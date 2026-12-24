@@ -133,18 +133,18 @@ export const prep = (...list: VegName[]) =>
     s.add('drain', 'drain', 640, 545, 92, { z: 2, flat: true });
     s.add('water', null, 516, 522, 780, { z: 6, flat: true, draw: drawWater(() => level) });
     s.add('basket', 'basket', 226, 500, 300, { z: 7 });
-    s.add('flow', null, 566, 470, 10, {
+    s.add('flow', null, 592, 415, 10, {
       z: 8, flat: true, draw: (c, _p, t) => {
         if (!flowing) return;
         c.fillStyle = '#a9def2';
         c.beginPath();
-        c.roundRect(-17 + Math.sin(t * 40) * 2, -92, 34, 160, 16);
+        c.roundRect(-15 + Math.sin(t * 40) * 2, -132, 30, 262, 14);
         c.fill();
         c.fillStyle = '#e8fbff';
-        c.fillRect(-7, -88, 7, 140);
+        c.fillRect(-7, -124, 6, 240);
       },
     });
-    s.add('faucet', 'faucet', 640, 296, 190, { z: 9 });
+    s.add('faucet', 'faucet', 640, 322, 160, { z: 9 });
     s.add('tap', 'tap_knob', 968, 340, 100, { z: 9 });
     s.add('plug', 'plug', 968, 480, 96, { drag: true, z: 9 });
     s.add('board', 'board', 352, 1005, 640, { z: 3 });
@@ -154,7 +154,7 @@ export const prep = (...list: VegName[]) =>
 
     s.drag('plug', { item: 'plug', to: 'drain', at: () => ({ x: 640, y: 543 }), strict: false, sfx: 'tap', done: (p) => { p.z = 3; } });
     s.tap('faucet', { on: 'tap', needs: ['plug'], sfx: 'knob', done: () => { flowing = true; s.onSfx('waterOn'); s.tween(s.get('tap'), { rot: 90 }, 0.3); } });
-    s.wait('fill', { needs: ['faucet'], time: 1.5, onP: (p) => { level = p; if (Math.random() < 0.3) s.fx.spawn('ring', { x: 566, y: 545 }, { size: 60, life: 0.6 }); }, done: () => { flowing = false; s.onSfx('waterOff'); s.tween(s.get('tap'), { rot: 0 }, 0.3); } });
+    s.wait('fill', { needs: ['faucet'], time: 1.5, onP: (p) => { level = p; if (Math.random() < 0.3) s.fx.spawn('ring', { x: 592, y: 548 }, { size: 60, life: 0.6 }); }, done: () => { flowing = false; s.onSfx('waterOff'); s.tween(s.get('tap'), { rot: 0 }, 0.3); } });
 
     const plateW = Math.min(250, 1000 / n), plateX = (i: number) => 540 + (i - (n - 1) / 2) * (1010 / Math.max(n, 3));
     const basketSpots = [[-52, -90], [54, -62], [-50, 22], [52, 56], [0, 104]];

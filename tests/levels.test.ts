@@ -17,6 +17,25 @@ describe.each(LEVELS)('level $name', (level) => {
     expect(t).toBeLessThan(180);
   });
 
+  it.each(level.scenes.map((s, i) => [i + 1, s.name, s] as const))('scene %i (%s) survives a very messy player and can still be finished', (i, _n, def) => {
+    let seed = level.id * 1000 + i;
+    const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const s = new Scene();
+    def.build(s);
+    const step = (n: number) => { for (let k = 0; k < n && !s.finished; k++) s.update(1 / 60); };
+    for (let k = 0; k < 160 && !s.finished; k++) {
+      const toys = s.props.filter((p) => !p.hidden && !p.ghost), from = r() < 0.75 ? toys[Math.floor(r() * toys.length)] : { x: r() * 1080, y: r() * 1920 };
+      s.down({ x: from.x, y: from.y });
+      step(Math.floor(r() * 6));
+      for (let q = 0; q < 3; q++) { const to = r() < 0.7 ? toys[Math.floor(r() * toys.length)] : { x: r() * 1080, y: r() * 1920 }; s.move({ x: to.x, y: to.y + 46 }); step(Math.floor(r() * 26)); }
+      s.up();
+      step(Math.floor(r() * 30));
+    }
+    step(90);
+    for (const dt of playScene(s)) s.update(dt);
+    expect(s.finished).toBe(true);
+  });
+
   it('keeps everything the player touches inside the safe area', () => {
     for (const def of level.scenes) {
       const s = new Scene();
