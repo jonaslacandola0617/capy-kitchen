@@ -14,10 +14,12 @@ const ids = process.argv.slice(2).map(Number);
 const levels = ids.length ? ids : Array.from({ length: 12 }, (_, i) => i + 1);
 const SIZES = [[390, 844], [375, 667], [1280, 800], [820, 1180]];
 
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: ['ignore', 'ignore', 'inherit'] });
 const stop = () => server.kill();
 process.on('exit', stop);
-for (let i = 0; i < 50; i++) { try { if ((await fetch(URL_)).ok) break; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 200)); }
+let up = false;
+for (let i = 0; i < 100 && !up; i++) { try { up = (await fetch(URL_)).ok; } catch { await new Promise((r) => setTimeout(r, 200)); } }
+if (!up) { console.error(`The preview server did not start on port ${PORT} (exit code ${server.exitCode}). Run "npm run build" first.`); process.exit(1); }
 
 const browser = await chromium.launch();
 async function play(id, [width, height]) {
