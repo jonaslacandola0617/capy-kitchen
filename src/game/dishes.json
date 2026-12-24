@@ -58,16 +58,11 @@
     {"art": "mint", "x": 26, "y": -140, "w": 100, "s": 0}
   ] },
   "salad": { "base": "bowl_serve", "layers": [
-    {"art": "lettuce_leaf", "x": -72, "y": -60, "w": 230, "rot": -30, "s": 0},
-    {"art": "lettuce_leaf", "x": 80, "y": -50, "w": 230, "rot": 40, "s": 0},
-    {"art": "lettuce_leaf", "x": 0, "y": 76, "w": 240, "rot": 170, "s": 0},
-    {"art": "avocado_slices", "x": -80, "y": -76, "w": 170, "rot": -30, "s": 1},
-    {"art": "cucumber_slice", "x": 104, "y": -70, "w": 96, "s": 1},
-    {"art": "cucumber_slice", "x": 124, "y": 6, "w": 96, "s": 1},
-    {"art": "tomato_slice", "x": -104, "y": 44, "w": 110, "s": 1},
-    {"art": "tomato_slice", "x": -42, "y": 106, "w": 110, "s": 1},
-    {"art": "egg_boiled", "x": 12, "y": -6, "w": 112, "rot": -20, "s": 1},
-    {"art": "egg_boiled", "x": 78, "y": 86, "w": 112, "rot": 30, "s": 1}
+    {"art": "salad_mix", "x": 0, "y": 4, "w": 372, "s": 0},
+    {"art": "avocado_slices", "x": -78, "y": -72, "w": 176, "rot": -24, "s": 1},
+    {"art": "egg_boiled", "x": 66, "y": -70, "w": 122, "rot": -20, "s": 1},
+    {"art": "egg_boiled", "x": 104, "y": 20, "w": 122, "rot": 24, "s": 1},
+    {"art": "sauce_zigzag", "x": -8, "y": 34, "w": 290, "s": 2}
   ] },
   "ramen": { "base": "bowl_serve", "layers": [
     {"art": "liquid_broth", "x": 0, "y": 6, "w": 372, "s": 0},

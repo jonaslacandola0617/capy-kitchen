@@ -23,7 +23,9 @@ export class Scene {
   mistakes = 0;
   bg: ArtName = 'bg_tile';
   held: Held | null = null;
-  bubble: { mood: Mood; icon: ArtName | null; t: number } | null = null;
+  bubble: { mood: Mood; icon: ArtName | null; t: number; at: V } | null = null;
+  /** Where the player last did something; reactions appear next to it. */
+  focus: V = { x: 540, y: 700 };
   shake = 0;
   finished = false;
   onSfx: (name: Sfx, k?: number) => void = () => {};
@@ -32,7 +34,9 @@ export class Scene {
   private byId = new Map<string, Task>();
   private tweens: Tween[] = [];
   private swiping: Swiping | null = null;
-  private slicing: { task: Task; last: V } | null = null;
+  private slicing: { task: Task; last: V; t: number } | null = null;
+  /** Pressed on something that a tap just freed: keep the finger down and it can be dragged away. */
+  private lifting: { p: Prop; from: V } | null = null;
   private endT = 0;
   private order = 0;
 
@@ -41,7 +45,7 @@ export class Scene {
     if (this.map.has(id)) throw new Error(`duplicate prop ${id}`);
     const p: Prop = {
       id, art, x, y, w, rot: 0, z: 10, a: 1, s: 1, sy: 1, drag: false, food: false, hidden: false, dirt: 0, cut: null, mix: null,
-      clipY: null, bob: 0, wob: 0, ghost: false, flat: false, tip: { x: 0, y: 0 }, zone: null, holdRot: null, parent: null, draw: null, onPick: null, seq: (this.order += 1),
+      clipY: null, clipX: null, bob: 0, wob: 0, ghost: false, flat: false, tip: { x: 0, y: 0 }, zone: null, holdRot: null, parent: null, draw: null, onPick: null, seq: (this.order += 1),
       home: { x, y, rot: o.rot ?? 0, w, z: o.z ?? 10 }, ...o,
     };
     this.map.set(id, p);
@@ -103,8 +107,8 @@ export class Scene {
     const { x, y, rot, w, z } = p.home;
     this.moveTo(p, { x, y, rot, w }, clamp(dist(p, p.home) / 2600, 0.16, 0.4), () => { p.z = z; done?.(); }, Ease.inOut);
   }
-  react(mood: Mood, icon: ArtName | null = null) {
-    this.bubble = { mood, icon, t: 0 };
+  react(mood: Mood, icon: ArtName | null = null, at: V = this.focus) {
+    this.bubble = { mood, icon, t: 0, at: { x: at.x, y: at.y } };
   }
 
   /* ───────── tasks ───────── */
@@ -246,7 +250,7 @@ export class Scene {
     let loaded = false;
     const empty = tool().art;
     return this.register(id, o, {
-      kind: 'dip', item: o.tool, strict: false, targets: () => [loaded ? o.over : o.from], tilt: o.tilt ?? 0, mode: o.mode ?? 'pour', stream: o.stream, armed: () => loaded,
+      kind: 'dip', item: o.tool, goal: o.over, strict: false, targets: () => [loaded ? o.over : o.from], tilt: o.tilt ?? 0, mode: o.mode ?? 'pour', stream: o.stream, armed: () => loaded,
       gesture: () => {
         const a = this.zoneOf(o.from), b = this.zoneOf(o.over);
         const pts = [this.grip(tool()), { x: a.x, y: a.y + LIFT }, { x: b.x, y: b.y + LIFT }];
@@ -299,7 +303,7 @@ export class Scene {
     });
   }
 
-  /** The knife is dropped on the food, then every tap (or swipe) is one slice. */
+  /** The knife is dropped on the food; after that every tap on the board is one slice. Holding or swiping keeps chopping. */
   cut(id: string, o: CutOpts) {
     const veg = () => this.get(o.veg);
     const knife = () => this.get(o.knife ?? 'knife');
@@ -433,18 +437,27 @@ export class Scene {
       const score = (wanted ? 1000 : 0) + p.z + p.seq / 1000 - dist(p, v) / 4000;
       if (!best || score > best.score) best = { p, score, t: press };
     }
-    if (!best) return;
+    if (!best) {
+      const chop = open.find((t) => t.kind === 'cut' && this.inside({ ...this.zoneOf(t.on!), rx: 330, ry: 230 }, v, 0));
+      if (!chop) return;
+      best = { p: this.get(chop.on!), score: 0, t: chop };
+    }
     const { p, t } = best;
     if (t?.tap) {
       t.tap(t);
-      if (t.kind === 'cut') this.slicing = { task: t, last: v };
+      this.focus = { x: p.x, y: p.y };
+      if (t.kind === 'cut') this.slicing = { task: t, last: v, t: -0.22 };
+      else if (p.drag && t.done) this.lifting = { p, from: v };
       return;
     }
     if (t?.swipe) {
       this.swiping = { task: t, from: v };
       return;
     }
-    this.held = { prop: p, pt: v, off: { x: p.x - v.x, y: p.y - v.y + 0 }, restore: { ...p.home }, age: 0, moved: 0, tilt: 0, over: false };
+    this.grab(p, v);
+  }
+  private grab(p: Prop, v: V) {
+    this.held = { prop: p, pt: v, off: { x: p.x - v.x, y: p.y - v.y }, restore: { ...p.home }, age: 0, moved: 0, tilt: 0, over: false };
     for (const w of this.tweens) if (w.o === (p as unknown)) for (const k of ['x', 'y', 'rot', 'w']) delete w.to[k];
     p.z = 100;
     this.pop(p, 0.1);
@@ -452,9 +465,16 @@ export class Scene {
     if (p.onPick) { const f = p.onPick; p.onPick = null; f(); }
   }
   move(v: V) {
+    if (this.lifting) {
+      const { p, from } = this.lifting;
+      if (dist(v, from) < 24) return;
+      this.lifting = null;
+      this.grab(p, v);
+    }
     if (this.slicing) {
       if (dist(v, this.slicing.last) > 130) {
         this.slicing.last = v;
+        this.slicing.t = -0.1;
         const t = this.slicing.task;
         if (!t.done) t.tap!(t);
       }
@@ -471,6 +491,7 @@ export class Scene {
   }
   up() {
     this.slicing = null;
+    this.lifting = null;
     if (this.swiping) {
       const { task } = this.swiping;
       this.swiping = null;
@@ -489,6 +510,7 @@ export class Scene {
     this.held = null;
     const p = h.prop;
     const v = { x: h.pt.x, y: h.pt.y - LIFT };
+    this.focus = v;
     const mine = this.tasks.filter((t) => !t.done && t.item === p.id);
     if (!auto) {
       for (const t of mine) {
@@ -497,11 +519,11 @@ export class Scene {
         const near = t.targets().some((z) => this.inside(z, v));
         if (near) { t.drop(p, v, t); p.s = 1; return; }
       }
-      const blocked = mine.find((t) => t.drop && t.kind === 'drag' && !this.available(t) && t.targets().some((z) => this.inside(z, v, 0)));
+      const blocked = mine.some((t) => this.available(t)) ? undefined : mine.find((t) => t.kind !== 'scoop' && (t.goal ? [t.goal] : t.targets()).some((z) => this.inside(z, v, 0)));
       if (blocked) {
-        const first = this.next();
-        this.react('think', first?.icon ?? this.iconFor(first));
-        this.onSfx('hmm');
+        const first = this.next(), icon = first?.icon ?? this.iconFor(first);
+        if (this.waiting(blocked)) { this.react('think', icon); this.onSfx('hmm'); }
+        else this.mistake(p, icon);
       } else if (p.food && dist(v, h.restore) > 160) {
         const wrong = this.tasks.some((t) => t.strict && !t.done && t.item !== p.id && t.targets().some((z) => this.inside(z, v, -6)));
         if (wrong) this.mistake(p);
@@ -510,11 +532,18 @@ export class Scene {
     for (const t of mine) t.cancel?.(t);
     this.goHome(p);
   }
-  mistake(p: Prop | null) {
+  /** Blocked only by something that finishes by itself, or by a board that is in use: nobody's fault. */
+  private waiting(t: Task): boolean {
+    return t.needs.every((n) => {
+      const q = this.byId.get(n);
+      return !q || q.done || ((q.kind === 'wait' || q.kind === 'auto') && (this.available(q) || this.waiting(q)));
+    });
+  }
+  mistake(p: Prop | null, icon: ArtName | null = null) {
     this.mistakes += 1;
     this.shake = 1;
     if (p) p.wob = 1;
-    this.react('oops');
+    this.react('angry', icon);
     this.onSfx('wrong');
     this.onMistake();
   }
@@ -570,6 +599,8 @@ export class Scene {
       for (const t of this.tasks) if (this.held === h && t.item === p.id && t.held && this.available(t)) t.held(h, dt, t);
       h.moved = 0;
     }
+    const c = this.slicing;
+    if (c && (c.t += dt) > 0.12) { c.t = 0; if (c.task.done) this.slicing = null; else c.task.tap!(c.task); }
     for (const t of this.tasks) if (t.tick && this.available(t)) t.tick(dt, t);
     for (const p of this.props) {
       if (p.wob > 0) p.wob = Math.max(0, p.wob - dt * 2.2);

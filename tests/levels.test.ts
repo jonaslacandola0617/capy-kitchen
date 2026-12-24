@@ -103,10 +103,44 @@ describe('rules', () => {
     dragTo(s, 'tomato0', { x: 540, y: 300 });
     expect(s.mistakes).toBe(0);
   });
-  it('doing things too early is explained, never punished', () => {
+  it('using something before its turn is a mistake that shows what comes first', () => {
     const s = build(0, 1);
-    dragTo(s, 'food0_0', { x: 650, y: 670 });
+    dragTo(s, 'food0_0', s.get('pan'));
+    expect(s.mistakes).toBe(1);
+    expect(s.bubble?.mood).toBe('angry');
+    expect(s.bubble?.icon).toBe('pan');
+  });
+  it('waiting for the pan is not a mistake', () => {
+    const s = build(0, 1);
+    const bot = playScene(s);
+    for (let i = 0; i < 60 * 60 && !s.isDone('add_food0_0'); i++) { bot.next(); s.update(1 / 60); }
+    step(s, 0.5);
+    s.up();
+    dragTo(s, 'spatula', { x: 650, y: 670 });
     expect(s.mistakes).toBe(0);
+  });
+  it('salting the salad before the vegetables are in is a mistake', () => {
+    const s = build(7, 2);
+    dragTo(s, 'spoon', s.get('bowl'));
+    expect(s.mistakes).toBe(1);
+  });
+  it('a planted lettuce is pulled first; one long press can pull and carry it', () => {
+    const s = build(1, 0), l = s.get('lettuce0');
+    s.down(l); step(s, 0.1); s.up(); step(s, 0.6);
+    expect(s.isDone('pull_lettuce0')).toBe(true);
+    expect(s.isDone('lettuce0')).toBe(false);
+    dragTo(s, 'lettuce1', s.get('sack_lettuce'));
+    expect(s.isDone('lettuce1')).toBe(true);
+  });
+  it('holding a finger on the board keeps the knife chopping', () => {
+    const s = build(1, 2);
+    const bot = playScene(s);
+    for (let i = 0; i < 60 * 90 && !s.isDone('cut_tomato:knife'); i++) { bot.next(); s.update(1 / 60); }
+    step(s, 0.3);
+    s.up();
+    s.down({ x: 500, y: 1120 });
+    step(s, 3);
+    expect(s.isDone('cut_tomato')).toBe(true);
   });
   it('the clock stops while frozen and runs out into "time up"', () => {
     const run = new Run(LEVELS[0], { timed: true });
@@ -128,7 +162,8 @@ describe('rules', () => {
   });
   it('stars come from mistakes and time', () => {
     expect(starsFor(0, 200, 300, true)).toBe(3);
-    expect(starsFor(3, 200, 300, true)).toBe(2);
+    expect(starsFor(3, 200, 300, true)).toBe(3);
+    expect(starsFor(5, 200, 300, true)).toBe(2);
     expect(starsFor(9, 5, 300, true)).toBe(1);
     expect(starsFor(0, 0, 300, false)).toBe(3);
   });

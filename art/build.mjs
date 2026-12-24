@@ -29,7 +29,9 @@ async function buildOne(name) {
   const own = path.join(custom, `${name}.png`);
   const png = s.alias && !fs.existsSync(own) ? path.join(custom, `${s.alias}.png`) : own;
   const dest = path.join(out, `${name}.webp`);
-  const src = fs.existsSync(png) ? fs.readFileSync(png) : Buffer.from(toSvg(s));
+  let src = fs.existsSync(png) ? fs.readFileSync(png) : Buffer.from(toSvg(s));
+  // A pose without its own picture: another pose with a drawn face on top.
+  if (s.alias && png !== own && s.body) src = await sharp(await sharp(src).resize(s.w, s.h, { fit: 'contain', background: '#0000' }).toBuffer()).composite([{ input: Buffer.from(toSvg({ ...s, texture: 0.3, wobble: 0 })) }]).png().toBuffer();
   const hash = crypto.createHash('sha1').update(src).digest('hex');
   if (only.length ? !only.includes(name) : cache[name] === hash && fs.existsSync(dest)) return;
   const px = s.px ?? 1;

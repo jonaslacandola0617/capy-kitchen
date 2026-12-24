@@ -1,5 +1,5 @@
 import type { ArtName } from './artManifest';
-import { assemble, blend, fry, garden, griddle, mix, pot, prep, roll, season, serve, slice, toaster, type SceneDef } from './scenes';
+import { assemble, blend, fry, garden, griddle, mix, pot, prep, roll, season, serve, slice, toaster, toss, type SceneDef } from './scenes';
 
 export interface Level {
   id: number;
@@ -31,8 +31,8 @@ export const LEVELS: Level[] = [
     scenes: [garden({ crop: 'cucumber', n: 3 }), prep('carrot', 'cucumber'), roll(), slice({ art: 'kimbap_roll', cut: 'kimbap_cut', w: 780, n: 6 }), assemble('kimbap'), serve('kimbap', 'chopsticks')] },
   { id: 7, name: 'Berry Smoothie', blurb: 'Cold, pink and very loud to make.', dish: 'dish_smoothie', time: 360,
     scenes: [garden({ crop: 'strawberry', n: 5 }), prep('strawberry', 'banana', 'blueberries'), blend(['strawberry_cut', 'banana_cut', 'blueberries', 'ice']), assemble('smoothie'), serve('smoothie', 'none')] },
-  { id: 8, name: 'Garden Salad', blurb: 'Everything green, plus two sunny eggs.', dish: 'dish_salad', time: 480,
-    scenes: [garden({ crop: 'lettuce', n: 3 }), garden({ crop: 'cucumber', n: 3 }, { crop: 'tomato', n: 3 }), prep('lettuce', 'cucumber', 'tomato'), assemble('salad', { dressing: true }), serve('salad')] },
+  { id: 8, name: 'Confetti Salad', blurb: 'Tiny cubes, sweet corn and a squeeze of lemon.', dish: 'dish_salad', time: 480,
+    scenes: [garden({ crop: 'cucumber', n: 3 }, { crop: 'tomato', n: 3 }), prep('bell_pepper', 'cucumber_diced', 'tomato_diced', 'onion'), toss({ art: 'pepper_dice', w: 150 }, { art: 'cucumber_dice', w: 200 }, { art: 'tomato_dice', w: 150 }, { art: 'onion_cut', w: 140 }), assemble('salad'), serve('salad')] },
   { id: 9, name: 'Moonlight Ramen', blurb: 'Springy noodles in a golden broth.', dish: 'dish_ramen', time: 480,
     scenes: [garden({ crop: 'scallion', n: 3 }), prep('scallion', 'mushroom'), pot({ liquid: 'liquid_broth', noodles: true, items: [{ art: 'scallion_cut', piece: 'scallion_bits', n: 3, w: 110 }, { art: 'mushroom_cut', piece: 'mushroom_slice', n: 3, w: 96 }] }), assemble('ramen'), serve('ramen', 'chopsticks')] },
   { id: 10, name: 'Herb Steak', blurb: 'Butter, garlic, rosemary and a loud sizzle.', dish: 'dish_steak', time: 480,

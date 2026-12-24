@@ -28,6 +28,7 @@ function drawProp(c: C, s: Scene, p: Prop) {
   const h = s.height(p), t = s.time;
   c.save();
   if (p.clipY != null) { c.beginPath(); c.rect(-400, -1000, PLAY_W + 800, 1000 + p.clipY); c.clip(); }
+  if (p.clipX != null) { c.beginPath(); c.rect(-600, -1000, 600 + p.clipX, PLAY_H + 2000); c.clip(); }
   const bob = p.bob ? Math.sin(t * 2.2 + p.seq) * 5 * p.bob : 0;
   const wob = p.wob > 0 ? Math.sin(p.wob * 34) * p.wob * 16 : 0;
   const tr = (dx = 0, dy = 0) => { c.translate(p.x + wob + dx, p.y + bob + dy); if (p.rot) c.rotate((p.rot * Math.PI) / 180); c.scale(p.s, p.s * p.sy); };
@@ -176,29 +177,39 @@ function drawGuide(c: C, g: Gesture, t: number) {
   c.restore();
 }
 
+/** Chef Capybara reacts right beside whatever just happened. */
 function drawBubble(c: C, s: Scene) {
   const b = s.bubble;
   if (!b) return;
   const k = b.t < 0.3 ? Ease.back(b.t / 0.3) : b.t > 1.45 ? Math.max(0, 1 - (b.t - 1.45) / 0.25) : 1;
-  const x = 900, y = 330;
+  const angry = b.mood === 'angry', side = b.at.x > 700 ? -1 : 1;
   c.save();
-  c.translate(x, y);
-  c.scale(k, k);
-  c.rotate(Math.sin(b.t * (b.mood === 'oops' ? 26 : 9)) * 0.05);
-  c.fillStyle = b.mood === 'oops' ? '#cfe0f3' : '#fff3b8';
-  c.strokeStyle = INK; c.lineWidth = 9; c.lineJoin = 'round';
-  c.beginPath(); c.arc(0, 0, 128, 0.62, 0.62 + Math.PI * 1.84); c.lineTo(128, 142); c.closePath(); c.stroke(); c.fill();
+  c.translate(clamp(b.at.x + side * 120, 150, PLAY_W - 150), clamp(b.at.y - 130, 330, PLAY_H - 260));
+  c.scale(k * 0.8, k * 0.8);
+  c.rotate(Math.sin(b.t * (angry ? 26 : 9)) * 0.05);
+  c.strokeStyle = INK; c.lineWidth = 10; c.lineJoin = 'round';
+  if (angry) {
+    for (const [r, col] of [[176, '#ef5a45'], [150, '#ffb347']] as const) {
+      c.fillStyle = col; c.beginPath();
+      for (let i = 0; i <= 22; i++) { const a = (i / 22) * Math.PI * 2, q = i % 2 ? r + Math.sin(b.t * 22 + i * 2) * 12 : r * 0.8; c.lineTo(Math.cos(a) * q, Math.sin(a) * q - (i % 2 ? 12 : 0)); }
+      c.closePath(); if (r > 160) c.stroke(); c.fill();
+    }
+  }
+  c.fillStyle = angry ? '#ffd98a' : b.mood === 'think' ? '#fff3b8' : '#bfe4f5';
+  c.beginPath();
+  if (angry) c.arc(0, 0, 122, 0, 7);
+  else { c.save(); c.scale(side, 1); c.arc(0, 0, 128, 2.5, 2.5 + Math.PI * 1.84); c.lineTo(-122, 146); c.closePath(); c.restore(); }
+  c.stroke(); c.fill();
   c.save();
-  c.beginPath(); c.arc(0, 0, 122, 0, 7); c.clip();
-  const img = getImage(b.mood === 'yum' ? 'capy_munch' : b.mood === 'love' ? 'capy_love' : b.mood === 'oops' ? 'capy_sad' : 'capy_happy');
-  if (img.complete) c.drawImage(img, -98, -92, 196, 263);
+  c.beginPath(); c.arc(0, 0, 122, 0, Math.PI); c.rect(-140, -190, 280, 191); c.clip();
+  const img = getImage(b.mood === 'yum' ? 'capy_munch' : b.mood === 'love' ? 'capy_love' : angry ? 'capy_sad' : 'capy_happy');
+  if (img.complete) c.drawImage(img, -118, -142, 236, 317);
   c.restore();
-  const icon = (n: ArtName, ix: number, iy: number, w: number) => { c.save(); c.translate(ix, iy); drawArt(c, n, w); c.restore(); };
-  if (b.mood === 'love' || b.mood === 'yum') for (const [i, [hx, hy, r]] of [[-96, -92, 30], [104, -78, 24], [-122, -14, 18]].entries()) { c.save(); c.translate(hx, hy + Math.sin(b.t * 7 + i) * 6); heart(c, r); c.fillStyle = '#ff8f9c'; c.lineWidth = 8; c.stroke(); c.fill(); c.restore(); }
-  else if (b.icon) {
-    c.fillStyle = CREAM; c.beginPath(); c.arc(-108, 74, 66, 0, 7); c.stroke(); c.fill();
-    const [w, h] = ART[b.icon]; icon(b.icon, -108, 74, (92 * w) / Math.max(w, h));
-  } else icon('ui_close', -100, 76, 88);
+  if (b.mood === 'love' || b.mood === 'yum') for (const [i, [hx, hy, r]] of [[-112, -104, 28], [126, -84, 24], [-140, -14, 18]].entries()) { c.save(); c.translate(hx, hy + Math.sin(b.t * 7 + i) * 6); heart(c, r); c.fillStyle = '#ff8f9c'; c.lineWidth = 8; c.stroke(); c.fill(); c.restore(); }
+  if (b.icon) {
+    c.fillStyle = CREAM; c.beginPath(); c.arc(-side * 118, 84, 70, 0, 7); c.stroke(); c.fill();
+    const [w, h] = ART[b.icon]; c.save(); c.translate(-side * 118, 84); drawArt(c, b.icon, (98 * w) / Math.max(w, h)); c.restore();
+  }
   c.restore();
 }
 

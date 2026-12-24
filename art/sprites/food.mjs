@@ -169,4 +169,21 @@ sprite('curry_pour', 380, 330, shape(S([[30, 170], [60, 70], [180, 24], [310, 50
 const smoothie = (c, sh, hi) => shape('M18 24Q170 -6 322 24L300 372Q298 392 276 392H64Q42 392 40 372z', c, { sh, hi, off: [-14, -4] });
 sprite('smoothie_blend', 340, 400, smoothie('#f7a3b4', '#e27f96', '#ffd6de') + [[90, 120], [210, 90], [250, 220], [120, 260], [180, 330]].map(([x, y], i) => line(E(x, y, 12 + (i % 3) * 5), '#ffd6de', 6, 0.9)).join(''));
 sprite('smoothie_glass', 200, 280, shape('M8 20Q100 2 192 20L172 250Q170 268 152 268H48Q30 268 28 250z', '#f7a3b4', { sh: '#e27f96', hi: '#ffd6de', off: [-12, -3] }));
-sprite('salad_mix', 440, 420, use('lettuce_leaf', 150, 150, 240, 20) + use('lettuce_leaf', 300, 140, 230, 120) + use('lettuce_leaf', 150, 290, 230, 250) + use('lettuce_leaf', 300, 290, 240, 190) + use('lettuce_leaf', 225, 215, 230, 60) + use('tomato_slice', 140, 160, 110) + use('tomato_slice', 300, 260, 116, 40) + use('cucumber_slice', 250, 120, 92) + use('cucumber_slice', 170, 290, 94) + use('cucumber_slice', 320, 170, 84) + use('tomato_slice', 225, 210, 100, 80) + use('cucumber_slice', 240, 330, 84));
+
+/* ───────── confetti salad ───────── */
+/** A heap of little cubes, back row first. */
+const dice = (w, h, n, cols, seed, size = 30) => {
+  const r = rng(seed);
+  const at = Array.from({ length: n }, (_, i) => { const a = i * 2.4, q = Math.sqrt((i + 0.5) / n) * 0.41; return [w / 2 + Math.cos(a) * q * w, h / 2 + Math.sin(a) * q * h, r()]; }).sort((a, b) => a[1] - b[1]);
+  return at.map(([x, y, t], i) => { const [c, d, l] = cols[i % cols.length], z = size * (0.85 + t * 0.4); return g(`translate(${x} ${y}) rotate(${t * 70 - 35})`, shape(R(-z / 2, -z / 2, z, z, 7), c, { sh: d, hi: l, off: [-4, -6], hiOff: [4, 5], sw: 4.5 })); }).join('');
+};
+const DICE = { cucumber: [['#b9dc82', '#7fb456', '#e4f4bd'], ['#6fae52', '#4a8a3c', '#a5d580'], ['#d6ecac', '#9ec873', '#f3fad9']], tomato: [['#ef5a45', '#c93d33', '#ff9a83'], ['#f58268', '#d6543f', '#ffb9a3']], pepper: [['#f9b233', '#db8a1d', '#ffdb86'], ['#ffc94f', '#e59f2a', '#ffe9a6']], onion: [['#e9c6e6', '#c493c6', '#fbeafa'], ['#d59ad2', '#b06fb3', '#f0cdee']], corn: [['#ffd95c', '#eab032', '#fff0ae']] };
+sprite('cucumber_dice', 370, 180, dice(370, 180, 40, DICE.cucumber, 5, 34));
+sprite('tomato_dice', 240, 240, dice(240, 210, 30, DICE.tomato, 6));
+sprite('pepper_dice', 240, 270, dice(240, 250, 32, DICE.pepper, 7));
+sprite('corn_heap', 260, 200, dice(260, 200, 44, DICE.corn, 8, 24));
+sprite('salad_mix', 440, 400, dice(440, 400, 150, [...DICE.cucumber, ...DICE.tomato, ...DICE.pepper, ...DICE.onion, ...DICE.corn], 11, 32));
+sprite('bell_pepper', 240, 270, shape(S([[120, 70], [160, 52], [206, 70], [226, 130], [206, 210], [160, 254], [120, 240], [80, 254], [34, 210], [14, 130], [34, 70], [80, 52]]), '#f9b233', { sh: '#db8a1d', hi: '#ffdb86', in: line('M88 74Q66 150 92 240M152 74Q174 150 148 240', '#db8a1d', 8, 0.6) }) + glint(56, 116, 12, 28, 12, 0.7) + shape('M96 74Q120 56 146 74Q132 92 120 82Q108 92 96 74z', '#6fae52', { sh: '#4a8a3c', sw: 6 }) + line('M120 72Q118 40 138 18', INK, 24) + line('M120 72Q118 40 138 18', '#6fae52', 11));
+sprite('pepper_end', 110, 110, shape(P(55, 62, (t) => 38 + 5 * Math.cos(5 * t), 30, 0.8), '#f9b233', { sh: '#db8a1d', hi: '#ffdb86' }) + shape(E(55, 56, 18, 12), '#6fae52', { sh: '#4a8a3c', sw: 5 }) + line('M55 52Q54 30 66 16', INK, 17) + line('M55 52Q54 30 66 16', '#6fae52', 7));
+sprite('lemon_half', 210, 210, shape(E(105, 105, 92), '#ffd84d', { sh: '#e3ae25', hi: '#fff0a4' }) + fill(E(105, 105, 74), '#fffbe0') + Array.from({ length: 8 }, (_, i) => g(`translate(105 105) rotate(${i * 45})`, fill('M0 -8Q-24 -38 -16 -62Q0 -72 16 -62Q24 -38 0 -8z', i % 2 ? '#ffe168' : '#ffe98c'))).join('') + glint(72, 66, 16, 7, -40, 0.8));
+sprite('sauce_zigzag', 420, 300, line('M50 96Q70 40 104 60Q130 90 110 180Q104 240 140 230Q180 200 178 90Q186 40 218 58Q246 90 228 190Q226 250 260 232Q300 196 294 100Q300 52 334 72Q368 110 352 220', INK, 34) + line('M50 96Q70 40 104 60Q130 90 110 180Q104 240 140 230Q180 200 178 90Q186 40 218 58Q246 90 228 190Q226 250 260 232Q300 196 294 100Q300 52 334 72Q368 110 352 220', '#fff6e0', 21) + line('M54 86Q72 46 100 60', '#fff', 7, 0.9));

@@ -9,7 +9,7 @@ const WIPE = 0.42;
 
 export const starsFor = (mistakes: number, left: number, total: number, timed: boolean) => {
   const slow = timed && left < total * 0.12;
-  return Math.max(1, 3 - (mistakes > 5 ? 2 : mistakes > 1 ? 1 : 0) - (slow ? 1 : 0));
+  return Math.max(1, 3 - (mistakes > 7 ? 2 : mistakes > 3 ? 1 : 0) - (slow ? 1 : 0));
 };
 
 /** One attempt at a level: walks through its scenes, keeps the clock, decides when to show the glove. */

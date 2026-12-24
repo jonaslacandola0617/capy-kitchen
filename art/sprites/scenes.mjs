@@ -106,11 +106,14 @@ sprite('bg_dining', W, H, (() => {
 })(), BG);
 sprite('table_front', W, 1240, (() => {
   let s = `<rect y="560" width="${W}" height="700" fill="#8a5a3c"/>`; for (let i = 0; i < 6; i++) s += line(`M${i * 216} 560L${i * 236 - 60} 1240`, '#6e432e', 7, 0.7);
-  s += shape(R(40, 540, 130, 720, 10), '#b9763c', { sh: '#8d5b3f' }) + shape(R(910, 540, 130, 720, 10), '#b9763c', { sh: '#8d5b3f' }) + shape(R(-20, 500, 1120, 80, 10), '#dc9c58', { sh: '#b9763c', sw: 8 });
-  let c = ''; for (let i = 0; i < 12; i += 2) c += `<rect x="${i * 96}" y="0" width="96" height="560" fill="#f3a79c" opacity=".5"/>`; for (let i = 0; i < 6; i += 2) c += `<rect y="${30 + i * 96}" width="1100" height="96" fill="#f3a79c" opacity=".5"/>`;
-  s += shape('M-20 20H1100V500Q1060 552 1010 500Q960 552 910 500Q860 552 810 500Q760 552 710 500Q660 552 610 500Q560 552 510 500Q460 552 410 500Q360 552 310 500Q260 552 210 500Q160 552 110 500Q60 552 10 500L-20 500z', '#fdeee2', { sw: 8, in: c });
+  s += shape(R(40, 540, 130, 720, 10), '#b9763c', { sh: '#8d5b3f' }) + shape(R(910, 540, 130, 720, 10), '#b9763c', { sh: '#8d5b3f' }) + shape(R(-20, 20, 1120, 500, 6), '#e2a868', { sh: '#c88a4a', off: [0, -16], sw: 8, in: Array.from({ length: 5 }, (_, i) => line(`M${-40 + i * 60} ${90 + i * 88}Q${380 + i * 40} ${60 + i * 92} ${700 + i * 90} ${96 + i * 86}`, '#c88a4a', 6, 0.7)).join('') }) + shape(R(-20, 500, 1120, 80, 10), '#dc9c58', { sh: '#b9763c', sw: 8 });
   return s;
 })(), { texture: 0.6 });
+sprite('cloth', W, 560, (() => {
+  let c = ''; for (let i = 0; i < 12; i += 2) c += `<rect x="${i * 96}" y="0" width="96" height="560" fill="#f3a79c" opacity=".5"/>`; for (let i = 0; i < 6; i += 2) c += `<rect y="${30 + i * 96}" width="1100" height="96" fill="#f3a79c" opacity=".5"/>`;
+  return shape('M-20 20H1100V500Q1060 552 1010 500Q960 552 910 500Q860 552 810 500Q760 552 710 500Q660 552 610 500Q560 552 510 500Q460 552 410 500Q360 552 310 500Q260 552 210 500Q160 552 110 500Q60 552 10 500L-20 500z', '#fdeee2', { sw: 8, in: c });
+})(), { texture: 0.6 });
+sprite('cloth_roll', 130, 600, shape(R(12, 14, 106, 560, 40), '#fdeee2', { sh: '#e8c8b8', hi: '#fff', off: [-16, 0], in: [0, 2, 4].map((i) => fill(`M0 ${40 + i * 100}H130V${140 + i * 100}H0z`, '#f3a79c', 0.6)).join('') + fill('M52 0H86V600H52z', '#f3a79c', 0.35) }) + shape(E(65, 548, 50, 26), '#fdeee2', { sh: '#e8c8b8', sw: 6 }) + line('M40 548Q50 530 72 536Q92 546 76 558Q60 562 60 550', '#d98f8d', 6));
 
 /* ───────── recipe book ───────── */
 sprite('book', 1040, 1360, (() => {

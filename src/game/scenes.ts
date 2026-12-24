@@ -16,7 +16,7 @@ const TOOLS = {
   oil: { tip: [0, -0.47], tilt: -128 }, pepper: { tip: [0, -0.42], tilt: -158 }, spoon: { tip: [-0.32, 0], tilt: -24 }, spatula: { tip: [0, -0.28], tilt: 0 },
   tongs: { tip: [-0.42, 0], tilt: 0 }, ladle: { tip: [0, -0.32], tilt: -18 }, whisk: { tip: [0, -0.34], tilt: 0 }, knife: { tip: [0, -0.1], tilt: 0 },
   jug_water: { tip: [-0.42, -0.4], tilt: -62 }, jug_batter: { tip: [-0.42, -0.4], tilt: -58 }, milk: { tip: [0, -0.46], tilt: -122 }, flour: { tip: [0, -0.42], tilt: -132 },
-  dressing: { tip: [0, -0.46], tilt: -152 }, honey: { tip: [0, -0.4], tilt: -128 }, blender_jar: { tip: [-0.36, -0.42], tilt: -66 },
+  honey: { tip: [0, -0.4], tilt: -128 }, mayo: { tip: [0, -0.46], tilt: -150 }, jug_juice: { tip: [-0.42, -0.4], tilt: -58 }, corn_can_open: { tip: [0, -0.36], tilt: -112 }, wood_spoon: { tip: [0, -0.3], tilt: 0 }, blender_jar: { tip: [-0.36, -0.42], tilt: -66 },
 } as const satisfies Partial<Record<ArtName, { tip: readonly [number, number]; tilt: number }>>;
 type ToolName = keyof typeof TOOLS;
 function tool(s: Scene, art: ToolName, x: number, y: number, w: number, o: PropOpts = {}) {
@@ -68,14 +68,26 @@ export const garden = (...crops: { crop: Crop; n: number }[]) =>
       spots.slice(0, n).forEach((p, i) => {
         const id = `${crop}${i}`;
         const tall = p.rot ? p.w : (p.w * ART[crop][1]) / ART[crop][0], ground = p.y + tall * (p.soil ? 0.12 : 0.38);
-        const it = s.add(id, crop, p.x, p.y, p.w, { drag: true, food: true, z: 20 + i, rot: p.rot ?? 0, holdRot: 0, dirt: TALL[crop] ? 0 : 0.5, clipY: p.soil ? ground : null });
+        const planted = !TALL[crop];
+        const it = s.add(id, crop, p.x, p.y, p.w, { drag: !planted, food: true, z: 20 + i, rot: p.rot ?? 0, holdRot: 0, dirt: TALL[crop] ? 0 : 0.5, clipY: p.soil ? ground : null });
         if (!TALL[crop]) {
           s.add(`hole${id}`, 'hole', p.x, ground + 8, 220, { z: 8, flat: true });
           const m = s.add(`mound${id}`, 'mound', p.x, ground + 8, 270, { z: 28, flat: true });
-          it.onPick = () => { it.clipY = null; s.onSfx('pluck'); s.fx.burst('crumb', { x: p.x, y: ground }, 12, '#8d5638'); s.tween(m, { a: 0 }, 0.2); };
+// First tug it out of the soil, then carry it to the sack.
+          s.tap(`pull_${id}`, {
+            on: id, sfx: 'pluck', done: () => {
+              it.clipY = null;
+              it.drag = true;
+              s.fx.burst('crumb', { x: p.x, y: ground }, 14, '#8d5638');
+              s.tween(m, { a: 0 }, 0.2);
+              const y = p.y - tall * 0.16;
+              it.home.y = y;
+              s.moveTo(it, { y: p.y - tall * 0.62 }, 0.16, () => s.moveTo(it, { y }, 0.2, undefined, Ease.in));
+            },
+          });
         } else it.onPick = () => { s.onSfx('pluck'); s.fx.burst('crumb', p, 6, '#8cc26a'); };
         s.drag(id, {
-          item: id, to: sack, sfx: 'place', at: () => ({ x: sackX + (i - (n - 1) / 2) * 62, y: sackY - 96, w: p.w * 0.62, rot: -20 + i * 18, z: 35 + i }),
+          item: id, to: sack, needs: planted ? [`pull_${id}`] : [], sfx: 'place', at: () => ({ x: sackX + (i - (n - 1) / 2) * 62, y: sackY - 96, w: p.w * 0.62, rot: -20 + i * 18, z: 35 + i }),
           done: () => { s.pop(s.get(sack), 0.06); s.fx.burst('star', { x: sackX, y: sackY - 140 }, 3, '#ffe08a'); },
         });
       });
@@ -84,7 +96,7 @@ export const garden = (...crops: { crop: Crop; n: number }[]) =>
   });
 
 /* ───────── 2. sink + chopping board ───────── */
-interface Veg { w: number; cut?: ArtName; n?: number; end?: ArtName; ends?: number; icon: ArtName; juice?: string; rot?: number }
+interface Veg { art?: ArtName; w: number; cut?: ArtName; n?: number; end?: ArtName; ends?: number; icon: ArtName; juice?: string; rot?: number }
 const VEG = {
   cucumber: { w: 380, cut: 'cucumber_cut', n: 5, end: 'cucumber_end', ends: 2, icon: 'cucumber_slice' },
   tomato: { w: 270, cut: 'tomato_cut', n: 4, end: 'tomato_end', ends: 1, icon: 'tomato_slice', juice: '#f58268' },
@@ -99,7 +111,10 @@ const VEG = {
   onion: { w: 250, cut: 'onion_cut', n: 4, end: 'onion_end', ends: 1, icon: 'onion_cut', juice: '#f2dff0' },
   scallion: { w: 400, cut: 'scallion_cut', n: 6, icon: 'scallion_bits' },
   blueberries: { w: 210, icon: 'blueberries' },
-} satisfies Partial<Record<ArtName, Veg>>;
+  bell_pepper: { w: 250, cut: 'pepper_dice', n: 5, end: 'pepper_end', ends: 1, icon: 'bell_pepper', juice: '#ffdb86' },
+  cucumber_diced: { art: 'cucumber', w: 380, cut: 'cucumber_dice', n: 6, end: 'cucumber_end', ends: 2, icon: 'cucumber' },
+  tomato_diced: { art: 'tomato', w: 270, cut: 'tomato_dice', n: 5, end: 'tomato_end', ends: 1, icon: 'tomato', juice: '#f58268' },
+} satisfies Record<string, Veg>;
 type VegName = keyof typeof VEG;
 
 const drawWater = (level: () => number) => (c: CanvasRenderingContext2D, p: Prop, t: number) => {
@@ -154,7 +169,9 @@ export const prep = (...list: VegName[]) =>
 
     s.drag('plug', { item: 'plug', to: 'drain', at: () => ({ x: 640, y: 543 }), strict: false, sfx: 'tap', done: (p) => { p.z = 3; } });
     s.tap('faucet', { on: 'tap', needs: ['plug'], sfx: 'knob', done: () => { flowing = true; s.onSfx('waterOn'); s.tween(s.get('tap'), { rot: 90 }, 0.3); } });
-    s.wait('fill', { needs: ['faucet'], time: 1.5, onP: (p) => { level = p; if (Math.random() < 0.3) s.fx.spawn('ring', { x: 592, y: 548 }, { size: 60, life: 0.6 }); }, done: () => { flowing = false; s.onSfx('waterOff'); s.tween(s.get('tap'), { rot: 0 }, 0.3); } });
+    s.wait('fill', { needs: ['faucet'], time: 1.5, onP: (p) => { level = p; if (Math.random() < 0.3) s.fx.spawn('ring', { x: 592, y: 548 }, { size: 60, life: 0.6 }); } });
+    // Order matters for the glove: soak everything, turn the tap off, chop, and pull the plug at the end.
+    const chopping: (() => void)[] = [];
 
     const plateW = Math.min(250, 1000 / n), plateX = (i: number) => 540 + (i - (n - 1) / 2) * (1010 / Math.max(n, 3));
     const basketSpots = [[-52, -90], [54, -62], [-50, 22], [52, 56], [0, 104]];
@@ -165,7 +182,8 @@ export const prep = (...list: VegName[]) =>
       s.add(plate, 'plate_side', plateX(i), 1318, plateW, { z: 3, zone: { dx: 0, dy: -0.03, rx: 0.46, ry: 0.5 } });
       s.add(`ghost_${name}`, v.icon, plateX(i), 1306, plateW * 0.44, { z: 4, ghost: true, flat: true });
       const [bx, by] = basketSpots[i];
-      const p = s.add(name, name, 226 + bx, 500 + by, small, { drag: true, food: true, z: 10 + i, dirt: 1, rot: ART[name][0] > 300 ? -50 + i * 34 : -12 + i * 9, holdRot: 0 });
+      const art: ArtName = v.art ?? (name as ArtName);
+      const p = s.add(name, art, 226 + bx, 500 + by, small, { drag: true, food: true, z: 10 + i, dirt: 1, rot: ART[art][0] > 300 ? -50 + i * 34 : -12 + i * 9, holdRot: 0 });
       const [wx, wy] = waterSpots[i];
       s.drag(`wash_${name}`, { item: name, to: { x: 640, y: 540, rx: 250, ry: 160 }, strict: false, needs: ['fill'], keep: true, sfx: 'splash', at: { x: wx, y: wy, rot: -8 + i * 6, z: 10 }, done: () => { p.bob = 1; s.fx.burst('drop', p, 10, '#bfeaf8'); s.fx.spawn('ring', p, { size: 130, life: 0.7 }); } });
       s.wait(`soak_${name}`, {
@@ -173,6 +191,7 @@ export const prep = (...list: VegName[]) =>
         onP: (k) => { p.dirt = 1 - k; if (Math.random() < 0.25) s.fx.spawn('bubble', { x: p.x + (Math.random() - 0.5) * 120, y: p.y + (Math.random() - 0.5) * 80 }, { vy: -50, size: 12 + Math.random() * 14, life: 0.8 }); },
         done: () => { s.onSfx('clean'); s.fx.burst('star', p, 5, '#fff6c9', 0.7); s.pop(p); },
       });
+      chopping.push(() => {
       const finish = (needs: string[]) => {
         s.drag(`plate_${name}`, { item: name, to: plate, needs, at: () => ({ x: plateX(i), y: 1302, w: Math.min(plateW * 0.68, p.w), rot: 0, z: 12 }), done: () => { s.get(`ghost_${name}`).hidden = true; s.react('love'); s.fx.burst('heart', { x: plateX(i), y: 1290 }, 4, '#ff8f9c', 0.7); } });
       };
@@ -181,7 +200,7 @@ export const prep = (...list: VegName[]) =>
       s.drag(`board_${name}`, { item: name, to: 'board', strict: false, needs: [`soak_${name}`], when: () => !list.some((q) => q !== name && s.isDone(`board_${q}`) && !s.isDone(`plate_${q}`)) && !busy, at: { x: 336, y: 990, w: v.w, rot: 0, z: 20 }, done: () => { p.bob = 0; p.drag = false; } });
       const ends = v.end ? v.ends ?? 1 : 0;
       s.cut(`cut_${name}`, {
-        veg: name, art: v.cut, n: v.n!, needs: [`board_${name}`], juice: v.juice,
+        veg: name, art: v.cut, n: v.n! * 2, needs: [`board_${name}`], juice: v.juice,
         done: () => {
           busy = false;
           p.drag = true;
@@ -201,6 +220,19 @@ export const prep = (...list: VegName[]) =>
         s.drag(`trash_${name}${e}`, { item: q.id, to: 'bin', strict: false, needs: [`cut_${name}`], sfx: 'trash', at: { x: 900, y: 896, w: 60, z: 34 }, dur: 0.16, done: () => s.tween(q, { y: 940, a: 0 }, 0.3, { ease: Ease.in, done: () => { q.hidden = true; } }) });
       }
       finish([`cut_${name}`]);
+      });
+    });
+    s.tap('tap_off', { on: 'tap', needs: list.map((q) => `soak_${q}`), sfx: 'knob', done: () => { flowing = false; s.onSfx('waterOff'); s.tween(s.get('tap'), { rot: 0 }, 0.3); } });
+    for (const f of chopping) f();
+    s.tap('unplug', {
+      on: 'plug', needs: ['tap_off', ...list.map((q) => `plate_${q}`)], sfx: 'glug', done: () => {
+        const water = { k: 1 }, p = s.get('plug');
+        s.tween(water, { k: 0 }, 0.9);
+        s.moveTo(p, { x: 968, y: 480 }, 0.4, undefined, Ease.back);
+        s.react('love');
+        for (let i = 0; i < 6; i++) s.after(i * 0.13, () => { level = water.k; s.fx.spawn('ring', { x: 640, y: 545 }, { size: 150 - i * 20, life: 0.5 }); });
+        s.after(0.95, () => { level = 0; });
+      },
     });
   });
 
@@ -420,6 +452,52 @@ export const mix = () =>
     s.use('whisk', { tool: 'whisk', over: 'bowl', mode: 'stir', travel: 4200, needs: ['egg0', 'egg1', 'milk'], onP: (p) => { batter.a = Math.min(1, p * 1.3); batter.rot = p * 200; }, done: () => { s.react('love'); s.fx.burst('star', { x: 540, y: 700 }, 10, '#ffe08a'); } });
   });
 
+/* ───────── 7b. salad bowl ───────── */
+/** Tip every dish into the bowl, open the corn, season, squeeze, toss. Seasoning before the vegetables is a mistake. */
+export const toss = (...veg: { art: ArtName; w: number }[]) =>
+  def('toss', 'Everything into the bowl!', (s) => {
+    s.bg = 'bg_wood';
+    const B = { x: 540, y: 590 };
+    s.add('bowl', 'bowl_mix', B.x, B.y, 660, { z: 1, zone: { dx: 0, dy: 0, rx: 0.36, ry: 0.36 } });
+    const heaps: Prop[] = [], poured: string[] = [];
+    const heap = (id: string, art: ArtName, i: number, w: number) => {
+      const a = i * 1.257 + 0.6, h = s.add(`heap_${id}`, art, B.x + Math.cos(a) * 108, B.y + Math.sin(a) * 96, w, { z: 4 + i, a: 0, flat: true, rot: i * 40 });
+      heaps.push(h);
+      return h;
+    };
+    const fall = (h: Prop) => (p: number) => { h.a = Math.min(1, p * 2); h.s = 0.4 + p * 0.6; };
+    veg.forEach((v, i) => {
+      const x = 540 + (i - (veg.length - 1) / 2) * 250, plate = `plate${i}`, h = heap(v.art, v.art, i, v.w * 1.25);
+      s.add(`rest${i}`, 'dish_round', x, 1290, 232, { z: 2, a: 0.45, flat: true });
+      s.add(plate, 'dish_round', x, 1290, 232, { drag: true, z: 20 + i * 2, holdRot: 0 });
+      const food = s.add(`veg${i}`, v.art, x, 1284, v.w, { z: 21 + i * 2, flat: true });
+      s.attach(food.id, plate);
+      s.use(`tip${i}`, { tool: plate, over: 'bowl', tilt: -48, time: 0.45, sfx: 'shake', icon: v.art, onP: (p) => { fall(h)(p); food.a = 1 - p; }, done: () => { s.onSfx('place'); s.pop(s.get('bowl'), 0.03); food.hidden = true; s.get(plate).drag = false; } });
+      poured.push(`tip${i}`);
+    });
+    const can = tool(s, 'corn_can_open', 150, 560, 190);
+    can.art = 'corn_can';
+    const corn = heap('corn', 'corn_heap', veg.length, 220);
+    s.tap('open', { on: can.id, sfx: 'pop', done: () => { can.art = 'corn_can_open'; s.fx.burst('star', { x: can.x, y: can.y - 110 }, 5, '#ffe08a', 0.7); } });
+    s.use('corn', { tool: can.id, over: 'bowl', needs: ['open'], tilt: tilt('corn_can_open'), time: 0.9, sfx: 'shake', onP: (p, tip) => { fall(corn)(p); s.fx.sprinkle(tip, '#ffd95c', 60, 14); }, done: () => { can.art = 'corn_can_empty'; can.drag = false; } });
+    poured.push('corn');
+    s.add('salt', 'salt', 150, 920, 190, { z: 10, zone: { dx: 0, dy: -0.25, rx: 0.42, ry: 0.28 } });
+    tool(s, 'spoon', 860, 985, 300, { holdRot: 0 });
+    tool(s, 'wood_spoon', 968, 610, 142);
+    const salt = s.add('fx_salt', 'fx_salt', B.x, B.y, 340, { z: 14, a: 0, flat: true });
+    s.dip('salt', { tool: 'spoon', from: 'salt', loaded: 'spoon_salt', over: 'bowl', needs: [...poured], mode: 'shake', tilt: tilt('spoon'), time: 1, onP: (p, tip) => { salt.a = p; s.fx.sprinkle(tip, '#ffffff', 80, 8); }, done: () => s.react('love') });
+    s.add('lemon_dish', 'dish_round', 540, 1560, 220, { z: 2 });
+    s.add('lemon', 'lemon_half', 540, 1552, 150, { drag: true, z: 30, holdRot: 0 });
+    let squeeze = 0;
+    s.use('lemon', { tool: 'lemon', over: 'bowl', needs: ['salt'], mode: 'shake', time: 1.1, away: true, sfx: 'squeeze', onP: (_p, tip, dt) => { s.get('lemon').sy = 0.86 + Math.sin(s.time * 16) * 0.12; if ((squeeze += dt) > 0.05) { squeeze = 0; s.fx.spawn('drop', { x: tip.x + (Math.random() - 0.5) * 60, y: tip.y + 60 }, { vy: 260, g: 700, life: 0.35, size: 11, color: '#ffe168' }); } } });
+    const mixed = s.add('mixed', 'salad_mix', B.x, B.y, 440, { z: 16, a: 0, flat: true });
+    s.use('toss', {
+      tool: 'wood_spoon', over: 'bowl', mode: 'stir', travel: 3600, needs: ['lemon'],
+      onP: (p, _tip, _dt, moved) => { mixed.a = Math.min(1, p * 1.25); salt.a = 1 - p; const d = Math.min(moved, 60) * 0.0035; for (const h of heaps) { const x = h.x - B.x, y = h.y - B.y; h.x = B.x + x * Math.cos(d) - y * Math.sin(d); h.y = B.y + x * Math.sin(d) + y * Math.cos(d); } mixed.rot += d * 30; },
+      done: () => { for (const h of heaps) h.hidden = true; s.react('love', null, B); s.fx.burst('star', B, 12, '#ffe08a'); },
+    });
+  });
+
 /* ───────── 8. griddle ───────── */
 export const griddle = (n = 3) =>
   def('griddle', 'Pour, wait for bubbles, then flip!', (s) => {
@@ -558,13 +636,14 @@ interface Layer { art: string; x: number; y: number; w: number; rot?: number; s:
 export const DISHES = dishData as Record<DishName, { base: string; layers: Layer[] }>;
 const ladled = (a: string) => a.startsWith('liquid_') || a === 'curry_pour';
 
-export const assemble = (dish: DishName, o: { plates?: number; dressing?: boolean } = {}) =>
+export const assemble = (dish: DishName, o: { plates?: number } = {}) =>
   def('plate', 'Now make it beautiful!', (s) => {
     s.bg = dish === 'salad' || dish === 'smoothie' ? 'bg_mint' : dish === 'bento' || dish === 'kimbap' || dish === 'ramen' ? 'bg_gingham_blue' : 'bg_gingham';
     const { base, layers } = DISHES[dish];
     const count = o.plates ?? 1, baseW = ART[base as ArtName][0];
     const K = count > 1 ? 1.06 : dish === 'bento' ? 1.16 : dish === 'smoothie' ? 1.35 : 1.52;
     const centers: V[] = count > 1 ? [{ x: 278, y: 560 }, { x: 802, y: 560 }] : [{ x: 540, y: dish === 'smoothie' ? 740 : 620 }];
+    if (dish === 'salad') s.add('napkin', 'napkin_big', centers[0].x, centers[0].y, 1000, { z: 0, flat: true });
     centers.forEach((c, i) => s.add(`base${i}`, base as ArtName, c.x, c.y + (dish === 'smoothie' ? 110 : 0), baseW * K * (dish === 'smoothie' ? 1.7 : 1), { z: 1 }));
     interface Group { art: ArtName; s: number; list: Layer[]; z: number[]; ids: string[] }
     const groups: Group[] = [];
@@ -593,6 +672,21 @@ export const assemble = (dish: DishName, o: { plates?: number; dressing?: boolea
         s.dip(g.ids[0], { tool: 'ladle', from: 'stock', loaded: 'ladle', over: 'base0', needs, tilt: tilt('ladle'), time: 1.3, sfx: 'pour', loadSfx: 'splash', stream: { color: g.art === 'curry_pour' ? '#b8662a' : '#f2b45a', w: 26 }, onP: (k) => { p.a = Math.min(1, k * 2); p.s = 0.3 + k * 0.7; }, done: () => s.pop(p, 0.05) });
         return;
       }
+      if (g.art === 'salad_mix') {
+        // The whole mixing bowl is tipped over the plate.
+        const sl = slots[0], p = s.add(g.ids[0], g.art, sl.x, sl.y, sl.w!, { z: sl.z, a: 0, flat: true });
+        s.add('mix_bowl', 'bowl_mix', at.x, at.y, 272, { drag: true, z: 40, holdRot: 0 });
+        const full = s.add('mix_in', g.art, at.x, at.y - 4, 180, { z: 41, flat: true });
+        s.attach('mix_in', 'mix_bowl');
+        s.use(g.ids[0], { tool: 'mix_bowl', over: 'base0', needs, tilt: -44, time: 0.8, sfx: 'shake', icon: g.art, onP: (k) => { p.a = Math.min(1, k * 2); p.s = 0.4 + k * 0.6; full.a = 1 - k; }, done: () => { full.hidden = true; s.get('mix_bowl').drag = false; s.pop(p, 0.06); s.react('love'); } });
+        return;
+      }
+      if (g.art === 'sauce_zigzag') {
+        tool(s, 'mayo', at.x, at.y, 150);
+        const sl = slots[0], p = s.add(g.ids[0], g.art, sl.x, sl.y, sl.w!, { z: sl.z, a: 0, flat: true });
+        s.use(g.ids[0], { tool: 'mayo', over: 'base0', needs, tilt: tilt('mayo'), time: 1.5, sfx: 'squeeze', stream: { color: '#fff6e0', w: 13 }, onP: (k) => { p.a = 1; p.clipX = sl.x + (k - 0.5) * sl.w!; }, done: () => { p.clipX = null; } });
+        return;
+      }
       if (g.art === 'honey_drip') {
         tool(s, 'honey', at.x, at.y, 170);
         const sl = slots[0], p = s.add(g.ids[0], g.art, sl.x, sl.y, sl.w!, { z: sl.z, a: 0, flat: true });
@@ -610,12 +704,6 @@ export const assemble = (dish: DishName, o: { plates?: number; dressing?: boolea
       });
     });
     const all = groups.flatMap((g) => g.ids);
-    if (o.dressing) {
-      tool(s, 'dressing', 960, 900, 120);
-      const fx = s.add('drizzle', 'fx_herbs', centers[0].x, centers[0].y, 420, { z: 40, a: 0, flat: true });
-      s.use('dressing', { tool: 'dressing', over: 'base0', needs: [...all], mode: 'shake', tilt: tilt('dressing'), sfx: 'squeeze', time: 1.4, onP: (k, tip) => { fx.a = k; s.fx.sprinkle(tip, '#fbe6ae', 40, 11); } });
-      all.push('dressing');
-    }
     s.auto('tada', { needs: all, run: (done) => { s.after(0.25, () => { s.react('love'); for (const c of centers) s.fx.burst('star', c, 10, '#ffe08a', 1.3); s.onSfx('clear'); done(); }); } });
   });
 
@@ -623,42 +711,72 @@ export const assemble = (dish: DishName, o: { plates?: number; dressing?: boolea
 export const serve = (dish: DishName, utensils: 'fork' | 'chopsticks' | 'spoon' | 'none' = 'fork') =>
   def('serve', 'Dinner is served!', (s) => {
     s.bg = 'bg_dining';
-    const shine = s.add('shine', null, 540, 640, 100, {
+    // Party stars that keep growing out from behind the capybara once the plate is ready.
+    const party = s.add('party', null, 540, 640, 100, {
       z: 2, a: 0, flat: true, draw: (c, _p, t) => {
-        c.rotate(t * 0.35);
-        for (let i = 0; i < 14; i++) {
-          c.rotate(Math.PI / 7);
-          c.fillStyle = i % 2 ? 'rgba(255,226,138,.85)' : 'rgba(255,246,214,.9)';
-          c.beginPath(); c.moveTo(0, 0); c.lineTo(-105, -760); c.lineTo(105, -760); c.fill();
+        const colors = ['#ffe08a', '#f7a3b4', '#a7d8c0', '#fff3cf', '#f9b98a'];
+        for (let i = 4; i >= 0; i--) {
+          const k = (t * 0.75 + (4 - i) * 0.2) % 5, R = 130 + ((i + (k % 1)) / 5) * 1050;
+          c.fillStyle = colors[(i + 50 - Math.floor(k)) % 5];
+          c.beginPath();
+          for (let q = 0; q < 10; q++) { const a = (q / 10) * Math.PI * 2 - Math.PI / 2 + Math.sin(t) * 0.12, d = q % 2 ? R * 0.62 : R; c.lineTo(Math.cos(a) * d, Math.sin(a) * d); }
+          c.closePath();
+          c.fill();
         }
       },
     });
-    const capy = s.add('capy', 'capy_happy', 548, 690, 640, { z: 3, flat: true });
+    const capy = s.add('capy', 'capy_happy', 1560, 690, 640, { z: 3, flat: true });
     s.add('table', 'table_front', 540, 1660, 1080, { z: 5, flat: true });
-    s.add('tray', 'serve_tray', 590, 1640, 760, { z: 6 });
+
+    // 1. Unroll the tablecloth.
+    const cloth = s.add('cloth', 'cloth', 540, 1320, 1080, { z: 6, flat: true, clipX: 96 });
+    const rolled = s.add('cloth_roll', 'cloth_roll', 96, 1322, 132, { z: 7, zone: { dx: 0, dy: 0, rx: 0.8, ry: 0.5 } });
+    s.swipe('cloth', { on: 'cloth_roll', by: { x: 860, y: 0 }, onP: (p) => { rolled.x = 96 + p * 940; cloth.clipX = rolled.x; }, done: () => { cloth.clipX = null; s.tween(rolled, { x: 1260 }, 0.25, { done: () => { rolled.hidden = true; } }); s.onSfx('place'); } });
+
+    // 2. The guest, the plate and a tray with the rest slide in.
     const tallDish = dish === 'smoothie', art = `dish_${dish}` as ArtName;
-    const dishW = dish === 'bento' ? 470 : tallDish ? 280 : 360;
-    const spots: { id: string; art: ArtName; w: number; from: V; to: V; toW: number }[] = [
-      { id: 'dish', art, w: dishW, from: { x: 590, y: tallDish ? 1570 : 1620 }, to: { x: 540, y: tallDish ? 1190 : 1250 }, toW: dishW * 1.06 },
-    ];
-    if (utensils === 'fork') spots.push({ id: 'fork', art: 'fork', w: 62, from: { x: 318, y: 1630 }, to: { x: 262, y: 1250 }, toW: 74 }, { id: 'knife', art: 'table_knife', w: 58, from: { x: 860, y: 1630 }, to: { x: 812, y: 1250 }, toW: 70 });
-    if (utensils === 'chopsticks') spots.push({ id: 'sticks', art: 'chopsticks', w: 76, from: { x: 318, y: 1630 }, to: { x: 842, y: 1250 }, toW: 84 });
-    if (utensils === 'spoon') spots.push({ id: 'spoon', art: 'table_spoon', w: 74, from: { x: 318, y: 1630 }, to: { x: 822, y: 1250 }, toW: 84 });
-    if (!tallDish) spots.push({ id: 'drink', art: 'glass_juice', w: 110, from: { x: 850 - (utensils === 'fork' ? 50 : 0), y: 1560 }, to: { x: 962, y: 1120 }, toW: 130 });
-    else spots.push({ id: 'mint', art: 'strawberry', w: 110, from: { x: 830, y: 1620 }, to: { x: 800, y: 1290 }, toW: 130 });
-    for (const q of spots) {
-      s.add(`ghost_${q.id}`, q.art, q.to.x, q.to.y, q.toW, { z: 7, ghost: true, flat: true });
-      s.add(q.id, q.art, q.from.x, q.from.y, q.w, { z: q.id === 'dish' ? 20 : 24, drag: true, food: false });
-      s.drag(q.id, { item: q.id, to: { ...q.to, rx: Math.max(110, q.toW * 0.5), ry: 140 }, strict: false, at: { ...q.to, w: q.toW, z: q.id === 'dish' ? 21 : 24 }, sfx: 'place', done: () => { s.get(`ghost_${q.id}`).hidden = true; } });
-    }
-    let blink = 0;
-    s.auto('eat', {
-      needs: spots.map((q) => q.id), run: (done) => {
-        for (let i = 0; i < 6; i++) s.after(0.2 + i * 0.3, () => { capy.art = i % 2 ? 'capy_happy' : 'capy_munch'; s.pop(capy, 0.025); s.onSfx('munch'); if (i % 2 === 0) s.fx.burst('crumb', { x: 480, y: 880 }, 5, '#f7cf93', 0.6); });
-        s.after(2.1, () => { capy.art = 'capy_happy'; s.tween(shine, { a: 1 }, 0.4); s.pop(capy, 0.08); s.onSfx('win'); s.fx.burst('heart', { x: 540, y: 520 }, 16, '#ff8f9c', 1.6); s.fx.burst('star', { x: 540, y: 520 }, 16, '#ffe08a', 1.8); });
-        s.after(3.9, done);
+    const dishW = (dish === 'bento' ? 470 : tallDish ? 280 : 360) * 1.06;
+    const enter: Prop[] = [], below: Prop[] = [];
+    const later = (list: Prop[], p: Prop) => { p.hidden = true; list.push(p); return p; };
+    later(enter, s.add('dish', art, 540, tallDish ? 1190 : 1250, dishW, { z: 21 }));
+    const glass = tallDish ? null : later(enter, s.add('glass', 'juice_empty', 122, 1130, 138, { z: 22, zone: { dx: 0, dy: -0.1, rx: 0.6, ry: 0.5 } }));
+    later(below, s.add('tray', 'serve_tray', 590, 1640, 760, { z: 8 }));
+    const spots: { id: string; art: ArtName; w: number; from: V; to: V; toW: number }[] = [];
+    if (utensils === 'fork') spots.push({ id: 'fork', art: 'fork', w: 62, from: { x: 350, y: 1630 }, to: { x: 262, y: 1250 }, toW: 74 }, { id: 'knife', art: 'table_knife', w: 58, from: { x: 480, y: 1630 }, to: { x: 812, y: 1290 }, toW: 70 });
+    if (utensils === 'chopsticks') spots.push({ id: 'sticks', art: 'chopsticks', w: 76, from: { x: 400, y: 1630 }, to: { x: 842, y: 1290 }, toW: 84 });
+    if (utensils === 'spoon') spots.push({ id: 'spoon', art: 'table_spoon', w: 74, from: { x: 400, y: 1630 }, to: { x: 822, y: 1290 }, toW: 84 });
+    if (tallDish) spots.push({ id: 'berry', art: 'strawberry', w: 130, from: { x: 590, y: 1620 }, to: { x: 800, y: 1290 }, toW: 130 });
+    if (glass) later(below, tool(s, 'jug_juice', utensils === 'none' ? 590 : 780, 1610, 210, { z: 24 }));
+    const ghosts = spots.map((q) => {
+      const ghost = s.add(`ghost_${q.id}`, q.art, q.to.x, q.to.y, q.toW, { z: 9, ghost: true, flat: true, hidden: true });
+      later(below, s.add(q.id, q.art, q.from.x, q.from.y, q.w, { z: 24, drag: true }));
+      return ghost;
+    });
+    s.auto('enter', {
+      needs: ['cloth'], run: (done) => {
+        s.tween(capy, { x: 548 }, 0.6, { ease: Ease.back });
+        for (const p of enter) { p.hidden = false; p.x += 1000; s.tween(p, { x: p.home.x }, 0.55, { delay: 0.1 }); }
+        for (const p of below) { p.hidden = false; p.y += 900; s.tween(p, { y: p.home.y }, 0.5, { delay: 0.25 }); }
+        s.after(0.85, () => { for (const q of ghosts) q.hidden = false; done(); });
       },
     });
-    const idle = () => { if (s.isDone('dish')) return; blink += 1; capy.art = 'capy_blink'; s.after(0.14, () => { if (capy.art === 'capy_blink') capy.art = 'capy_happy'; }); s.after(2.2 + (blink % 3), idle); };
-    s.after(1.4, idle);
+
+    // 3. Pour the drink and lay the table.
+    if (glass) s.use('drink', { tool: 'jug_juice', over: 'glass', needs: ['enter'], tilt: tilt('jug_juice'), time: 1.1, stream: { color: '#ffb74d', w: 17 }, onP: (p) => { glass.mix = { art: 'glass_juice', p }; }, done: () => { glass.mix = null; glass.art = 'glass_juice'; s.pop(glass); s.react('love'); } });
+    for (const q of spots) s.drag(q.id, { item: q.id, needs: ['enter'], to: { ...q.to, rx: 110, ry: 170 }, strict: false, at: { ...q.to, w: q.toW, z: 24 }, sfx: 'place', done: () => { s.get(`ghost_${q.id}`).hidden = true; } });
+
+    // 4. Eat, then celebrate.
+    let eating = false;
+    s.auto('eat', {
+      needs: ['enter', ...(glass ? ['drink'] : []), ...spots.map((q) => q.id)], run: (done) => {
+        eating = true;
+        for (const p of below) if (!spots.some((q) => q.id === p.id)) s.tween(p, { y: p.home.y + 900 }, 0.45, { ease: Ease.in });
+        for (let i = 0; i < 6; i++) s.after(0.2 + i * 0.3, () => { capy.art = i % 2 ? 'capy_happy' : 'capy_munch'; s.pop(capy, 0.025); s.onSfx('munch'); if (i % 2 === 0) s.fx.burst('crumb', { x: 480, y: 880 }, 5, '#f7cf93', 0.6); });
+        s.after(2.1, () => { capy.art = 'capy_love'; s.tween(party, { a: 1 }, 0.3); s.tween(capy, { w: 760, y: 640 }, 0.5, { ease: Ease.back }); s.onSfx('win'); s.fx.burst('heart', { x: 540, y: 520 }, 16, '#ff8f9c', 1.6); s.fx.burst('star', { x: 540, y: 520 }, 16, '#ffe08a', 1.8); });
+        s.after(4, done);
+      },
+    });
+    let blink = 0;
+    const idle = () => { if (eating) return; blink += 1; capy.art = 'capy_blink'; s.after(0.14, () => { if (!eating) capy.art = 'capy_happy'; }); s.after(2.2 + (blink % 3), idle); };
+    s.after(2.4, idle);
   });

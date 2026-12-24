@@ -1,7 +1,7 @@
 import type { ArtName } from '../artManifest';
 import type { V } from './math';
 
-export type Mood = 'love' | 'yum' | 'oops' | 'think';
+export type Mood = 'love' | 'yum' | 'angry' | 'think';
 export type Sfx =
   | 'pick' | 'place' | 'tap' | 'pop' | 'pour' | 'glug' | 'shake' | 'stir' | 'scoop' | 'chop' | 'knife' | 'slide' | 'ding' | 'hmm' | 'wrong' | 'splash'
   | 'clean' | 'trash' | 'crack' | 'knob' | 'sizzle' | 'pluck' | 'squeeze' | 'clear' | 'win' | 'flip' | 'munch' | 'sizzleOn' | 'sizzleOff' | 'waterOn' | 'waterOff' | 'blendOn' | 'blendOff';
@@ -21,6 +21,8 @@ export interface Prop {
   mix: { art: ArtName; p: number } | null;
   /** Only the part above this stage y is visible (bread in a toaster, mat being rolled). */
   clipY: number | null;
+  /** Only the part left of this stage x is visible (tablecloth being unrolled). */
+  clipX: number | null;
   bob: number; wob: number; ghost: boolean; flat: boolean;
   /** Working end of a tool, as a fraction of its size from the centre. */
   tip: V;
@@ -45,6 +47,8 @@ export interface Task {
   item?: string; on?: string; strict: boolean; carrying?: boolean; tilt?: number; mode?: 'pour' | 'shake' | 'stir';
   stream?: { color: string; w: number }; clock?: V;
   targets: () => Target[];
+  /** Where the tool ends up, if that differs from its first stop (a spoon goes to the jar, then the bowl). */
+  goal?: Target;
   gesture: () => Gesture | null;
   armed?: () => boolean;
   drop?: (p: Prop, v: V, t: Task) => void | boolean;

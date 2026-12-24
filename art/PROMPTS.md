@@ -22,14 +22,14 @@ For **backgrounds** use this instead:
 
 > Repaint image 2 in exactly the painting style of image 1. Keep its composition and the height of every horizontal line. Portrait 9:20, full bleed, soft low-contrast colours so that objects placed on top stand out. No characters, no text, no watermark.
 
-## Pictures (70)
+## Pictures (83)
 
-### New capybara poses (most valuable: these do not exist yet)
+### Capybara poses (most valuable: today these two are the happy picture with drawn-on hearts or eyebrows)
 
 | File name | Size | Add this line |
 | --- | --- | --- |
 | `capy_love` | 670 x 900 | The SAME chef capybara, eyes turned into red hearts, mouth open in delight, one paw giving a thumbs up at chest height, bust view, same crop. |
-| `capy_sad` | 670 x 900 | The SAME chef capybara, worried eyebrows, small wavy mouth, one sweat drop, paws held together, bust view, same crop. |
+| `capy_sad` | 670 x 900 | The SAME chef capybara, comically angry: frowning eyebrows, puffed cheeks, small downturned mouth, bust view, same crop. The game adds the flames. |
 
 ### Backgrounds (full-bleed scenes, portrait 9:20, nothing important near the edges)
 
@@ -80,6 +80,13 @@ For **backgrounds** use this instead:
 | `tomato` | 240 x 240 | A ripe tomato. |
 | `tomato_green` | 240 x 240 | The same tomato, unripe. |
 | `cucumber` | 370 x 180 | A cucumber lying sideways. |
+| `bell_pepper` | 240 x 270 | A yellow bell pepper. |
+| `cucumber_dice` | 370 x 180 | A compact heap of small diced cucumber cubes. |
+| `tomato_dice` | 240 x 240 | A compact heap of small diced tomato cubes. |
+| `pepper_dice` | 240 x 270 | A compact heap of small diced yellow pepper cubes. |
+| `corn_heap` | 260 x 200 | A compact heap of sweetcorn kernels. |
+| `salad_mix` | 440 x 400 | A round heap of mixed diced salad: cucumber, tomato, yellow pepper, onion, corn. |
+| `lemon_half` | 210 x 210 | Half a lemon, cut side up. |
 | `carrot` | 400 x 190 | A carrot lying sideways, leaves on the right. |
 | `broccoli` | 230 x 262 | A broccoli head. |
 | `mushroom` | 230 x 220 | A white mushroom. |
@@ -107,6 +114,12 @@ For **backgrounds** use this instead:
 | `tongs` | 430 x 130 | Kitchen tongs, tips on the left. |
 | `ladle` | 190 x 520 | A ladle, bowl up. |
 | `whisk` | 180 x 500 | A whisk, wires up. |
+| `corn_can` | 220 x 300 | A closed can of sweetcorn with a pull tab. |
+| `corn_can_open` | 220 x 300 | The same can, open and full. |
+| `corn_can_empty` | 220 x 300 | The same can, open and empty. |
+| `wood_spoon` | 130 x 420 | A wooden cooking spoon, bowl up. |
+| `mayo` | 150 x 370 | A white squeeze bottle with a pointed tip. |
+| `cloth_roll` | 130 x 600 | A rolled-up pink and cream gingham tablecloth, standing upright. |
 | `oil` | 160 x 430 | A glass oil bottle. |
 | `pepper` | 130 x 230 | A pepper shaker. |
 | `salt` | 190 x 230 | An open salt jar. |
@@ -119,6 +132,6 @@ For **backgrounds** use this instead:
 | `sack_front` | 480 x 480 | The front of a burlap sack with a folded rim, the opening cut away. |
 | `bento` | 860 x 620 | An empty coral bento box with one large and two small compartments. |
 
-For the two new capybara poses, attach only `capy_happy.png` and replace "the object from image 2" with "this character".
+For the two capybara poses, attach only `capy_happy.png` and replace "the object from image 2" with "this character".
 
 Anything else in `public/art` can be replaced the same way: use its file name and describe what it shows.

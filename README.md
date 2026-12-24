@@ -19,7 +19,8 @@ npm run dev
 ## How it is put together
 
 - `src/game/engine/scene.ts`: a table is a list of props and a graph of tasks: `drag`, `use` (pour, shake, stir), `scoop`, `dip`, `cut`, `tap`, `swipe`, `wait`. Each task knows the gesture that completes it; the glove, the hint booster and both test bots use that.
-- `src/game/scenes.ts`: the kitchen tables (garden, sink and board, toaster, pan, pot, blender, bamboo mat, plating, serving).
+- `src/game/scenes.ts`: the kitchen tables (garden, sink and board, toaster, pan, pot, salad bowl, blender, bamboo mat, plating, serving).
+- Rules: a wrong ingredient, or using something before its turn, is a mistake. More than 3 mistakes cost one star, more than 7 cost two; finishing with under 12% of the time left costs one more. Being early while something is still cooking is never a mistake.
 - `src/game/levels.ts`: the menu. A level is a name, a time and a list of tables.
 - `src/game/dishes.json`: where each ingredient sits on the plate. The game and the finished dish pictures both read it.
 - `src/game/run.ts`: one attempt at a level: clock, stars, hints. `src/game/save.ts`: progress, hearts, shop, gifts.
