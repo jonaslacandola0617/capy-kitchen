@@ -1,0 +1,105 @@
+{
+  "toast": { "base": "plate", "layers": [
+    {"art": "lettuce_leaf", "x": -70, "y": -40, "w": 230, "rot": -30, "s": 0},
+    {"art": "toast", "x": 6, "y": 6, "w": 270, "rot": -6, "s": 0},
+    {"art": "egg_fried", "x": 8, "y": 4, "w": 210, "rot": 10, "s": 1},
+    {"art": "strawberry_slice", "x": 128, "y": 110, "w": 84, "rot": 24, "s": 0},
+    {"art": "strawberry_slice", "x": 84, "y": 146, "w": 84, "rot": -12, "s": 0}
+  ] },
+  "sandwich": { "base": "plate", "layers": [
+    {"art": "toast", "x": 0, "y": 34, "w": 290, "s": 0},
+    {"art": "lettuce_leaf", "x": 0, "y": 26, "w": 330, "rot": 4, "s": 1},
+    {"art": "cucumber_slice", "x": -86, "y": 96, "w": 120, "s": 1},
+    {"art": "cucumber_slice", "x": 92, "y": 92, "w": 120, "s": 1},
+    {"art": "tomato_slice", "x": -72, "y": -4, "w": 150, "s": 1},
+    {"art": "tomato_slice", "x": 76, "y": -6, "w": 150, "s": 1},
+    {"art": "egg_fried", "x": 6, "y": 24, "w": 250, "s": 1},
+    {"art": "toast", "x": 6, "y": -42, "w": 280, "rot": -3, "s": 2}
+  ] },
+  "salmon": { "base": "plate", "layers": [
+    {"art": "salmon_cooked", "x": 0, "y": 6, "w": 360, "rot": -14, "s": 0},
+    {"art": "butter_pat", "x": -10, "y": -14, "w": 90, "rot": 8, "s": 1},
+    {"art": "lemon_slice", "x": -104, "y": 106, "w": 130, "rot": -10, "s": 0},
+    {"art": "rosemary", "x": 100, "y": 112, "w": 190, "rot": -20, "s": 0},
+    {"art": "floret", "x": 96, "y": -130, "w": 110, "rot": 12, "s": 0}
+  ] },
+  "soup": { "base": "bowl_serve", "layers": [
+    {"art": "liquid_soup", "x": 0, "y": 6, "w": 372, "s": 0},
+    {"art": "carrot_slice", "x": -84, "y": -70, "w": 92, "s": 1},
+    {"art": "mushroom_slice", "x": 58, "y": -86, "w": 112, "rot": 14, "s": 1},
+    {"art": "carrot_slice", "x": 104, "y": 26, "w": 92, "s": 1},
+    {"art": "floret", "x": -90, "y": 58, "w": 110, "rot": -14, "s": 1},
+    {"art": "mushroom_slice", "x": 30, "y": 92, "w": 112, "rot": -24, "s": 1},
+    {"art": "carrot_slice", "x": 6, "y": 4, "w": 88, "s": 1},
+    {"art": "scallion_bits", "x": 10, "y": 0, "w": 150, "rot": 20, "s": 1}
+  ] },
+  "pancakes": { "base": "plate", "layers": [
+    {"art": "pancake", "x": 0, "y": 46, "w": 330, "s": 0},
+    {"art": "pancake", "x": -8, "y": 14, "w": 322, "rot": -8, "s": 0},
+    {"art": "pancake", "x": 4, "y": -20, "w": 316, "rot": 6, "s": 0},
+    {"art": "honey_drip", "x": 4, "y": -8, "w": 250, "s": 1},
+    {"art": "butter_pat", "x": 0, "y": -46, "w": 96, "rot": 8, "s": 2},
+    {"art": "strawberry_slice", "x": -92, "y": -40, "w": 96, "rot": -24, "s": 2},
+    {"art": "strawberry_slice", "x": 92, "y": -44, "w": 96, "rot": 24, "s": 2},
+    {"art": "blueberries", "x": 6, "y": 44, "w": 120, "s": 2}
+  ] },
+  "kimbap": { "base": "plate", "layers": [
+    {"art": "kimbap_piece", "x": -88, "y": -84, "w": 150, "s": 0},
+    {"art": "kimbap_piece", "x": 62, "y": -104, "w": 150, "rot": 30, "s": 0},
+    {"art": "kimbap_piece", "x": -114, "y": 58, "w": 150, "rot": 70, "s": 0},
+    {"art": "kimbap_piece", "x": 20, "y": 28, "w": 150, "rot": -20, "s": 0},
+    {"art": "kimbap_piece", "x": -24, "y": 146, "w": 140, "rot": 10, "s": 0},
+    {"art": "sauce_bowl", "x": 130, "y": 112, "w": 130, "s": 0}
+  ] },
+  "smoothie": { "base": "napkin", "layers": [
+    {"art": "straw", "x": 44, "y": -190, "w": 54, "rot": 8, "s": 0},
+    {"art": "smoothie_glass", "x": 0, "y": 10, "w": 290, "s": -1},
+    {"art": "strawberry", "x": -112, "y": -140, "w": 120, "rot": -20, "s": 0},
+    {"art": "mint", "x": 26, "y": -140, "w": 100, "s": 0}
+  ] },
+  "salad": { "base": "bowl_serve", "layers": [
+    {"art": "salad_mix", "x": 0, "y": 4, "w": 372, "s": 0},
+    {"art": "avocado_slices", "x": -78, "y": -72, "w": 176, "rot": -24, "s": 1},
+    {"art": "egg_boiled", "x": 66, "y": -70, "w": 122, "rot": -20, "s": 1},
+    {"art": "egg_boiled", "x": 104, "y": 20, "w": 122, "rot": 24, "s": 1},
+    {"art": "sauce_zigzag", "x": -8, "y": 34, "w": 290, "s": 2}
+  ] },
+  "ramen": { "base": "bowl_serve", "layers": [
+    {"art": "liquid_broth", "x": 0, "y": 6, "w": 372, "s": 0},
+    {"art": "noodles", "x": 0, "y": 10, "w": 310, "s": 1},
+    {"art": "nori_sheet", "x": 118, "y": -112, "w": 120, "rot": 18, "s": 2},
+    {"art": "tofu", "x": -100, "y": -60, "w": 116, "rot": -8, "s": 2},
+    {"art": "tofu", "x": -104, "y": 30, "w": 116, "rot": 10, "s": 2},
+    {"art": "egg_boiled", "x": 46, "y": -40, "w": 118, "rot": -20, "s": 2},
+    {"art": "egg_boiled", "x": 100, "y": 50, "w": 118, "rot": 24, "s": 2},
+    {"art": "scallion_bits", "x": -14, "y": 96, "w": 150, "s": 2}
+  ] },
+  "steak": { "base": "plate", "layers": [
+    {"art": "steak_sliced", "x": -4, "y": -20, "w": 350, "rot": -8, "s": 0},
+    {"art": "butter_pat", "x": -30, "y": -52, "w": 86, "rot": 12, "s": 1},
+    {"art": "rosemary", "x": 40, "y": -110, "w": 200, "rot": 10, "s": 1},
+    {"art": "potato_cut", "x": -86, "y": 122, "w": 170, "rot": 10, "s": 0},
+    {"art": "garlic", "x": 100, "y": 106, "w": 150, "s": 0}
+  ] },
+  "curry": { "base": "plate", "layers": [
+    {"art": "curry_pour", "x": 40, "y": 52, "w": 330, "s": 0},
+    {"art": "rice_capy", "x": -36, "y": -66, "w": 280, "s": 0},
+    {"art": "nori_face", "x": -36, "y": -54, "w": 170, "s": 1},
+    {"art": "floret", "x": 128, "y": -40, "w": 104, "rot": 16, "s": 1},
+    {"art": "carrot_slice", "x": 134, "y": 52, "w": 78, "s": 1}
+  ] },
+  "bento": { "base": "bento", "layers": [
+    {"art": "lettuce_leaf", "x": -170, "y": 150, "w": 400, "rot": 170, "s": 0},
+    {"art": "rice_ball", "x": -250, "y": -120, "w": 280, "rot": 0, "s": 0},
+    {"art": "nori_face", "x": -250, "y": -104, "w": 158, "rot": 0, "s": 1},
+    {"art": "rice_ball", "x": -70, "y": -116, "w": 270, "rot": 0, "s": 0},
+    {"art": "nori_face", "x": -70, "y": -100, "w": 152, "rot": 0, "s": 1},
+    {"art": "salmon_cooked", "x": -166, "y": 140, "w": 350, "rot": -8, "s": 1},
+    {"art": "octo_cooked", "x": 166, "y": -140, "w": 146, "rot": -8, "s": 0},
+    {"art": "octo_cooked", "x": 296, "y": -138, "w": 146, "rot": 8, "s": 0},
+    {"art": "floret", "x": 148, "y": 92, "w": 136, "rot": -10, "s": 0},
+    {"art": "floret", "x": 228, "y": 164, "w": 126, "rot": 10, "s": 0},
+    {"art": "starfruit_slice", "x": 296, "y": 84, "w": 136, "rot": 12, "s": 0},
+    {"art": "starfruit_slice", "x": 328, "y": 176, "w": 112, "rot": -14, "s": 0}
+  ] }
+}
