@@ -14,7 +14,9 @@ npm run dev
 | `npm test` | Plays every scene of every level headlessly, plus the rules for stars, hearts, coins and gifts |
 | `npm run e2e` | Plays every level in a real browser. Run `npm run build` first; needs Playwright with Chromium |
 | `npm run art` | Rebuilds changed drawings into `public/art` |
-| `npm run art:import` | Uses pictures from `art/gemini` in place of drawings. See [art/PROMPTS.md](art/PROMPTS.md) |
+| `npm run art:guides` | Writes the guide sheets to send to Gemini, and [art/PROMPTS.md](art/PROMPTS.md) |
+| `npm run art:gemini -- <sheet>` | Paints sheets through the Gemini API (needs a paid `GEMINI_API_KEY`) |
+| `npm run art:import` | Cuts up the painted sheets in `art/gemini` and uses them in place of the drawings. See [art/PROMPTS.md](art/PROMPTS.md) |
 
 ## How it is put together
 

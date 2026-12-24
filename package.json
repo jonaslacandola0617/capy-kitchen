@@ -11,6 +11,8 @@
     "test": "vitest run tests",
     "e2e": "node tests/e2e.mjs",
     "art": "node art/build.mjs",
+    "art:guides": "node art/sheets.mjs",
+    "art:gemini": "node art/gemini.mjs",
     "art:import": "node art/import.mjs && node art/build.mjs",
     "clean": "rm -rf dist"
   },

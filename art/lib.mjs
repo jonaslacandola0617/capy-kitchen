@@ -5,6 +5,9 @@
  * House rules: warm maroon ink outline, light from the top-left, one crescent of shade on the
  * lower-right, one highlight on the upper-left, faint dry-brush gouache texture.
  */
+import fs from 'node:fs';
+import path from 'node:path';
+
 export const INK = '#4b1d1b';
 export const SW = 7;
 
@@ -94,8 +97,10 @@ export function sprite(name, w, h, body, o = {}) {
 export function use(name, x, y, w, rot = 0, extra = '') {
   const s = SPRITES[name];
   if (!s) throw new Error(`unknown sprite ${name}`);
-  const k = w / s.w;
-  return `<g transform="translate(${f(x)} ${f(y)}) rotate(${rot}) scale(${f(k * 1000) / 1000}) translate(${-s.w / 2} ${-s.h / 2})" ${extra}>${s.body}</g>`;
+  const k = w / s.w, own = path.join(import.meta.dirname, 'custom', `${name}.png`);
+  // A painted version is also used inside dishes and scenes.
+  const body = fs.existsSync(own) ? `<image width="${s.w}" height="${s.h}" href="data:image/png;base64,${fs.readFileSync(own).toString('base64')}"/>` : s.body;
+  return `<g transform="translate(${f(x)} ${f(y)}) rotate(${rot}) scale(${f(k * 1000) / 1000}) translate(${-s.w / 2} ${-s.h / 2})" ${extra}>${body}</g>`;
 }
 
 export function toSvg({ w, h, body, texture = 1, wobble = 3 }) {

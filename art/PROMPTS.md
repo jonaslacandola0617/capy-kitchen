@@ -1,137 +1,302 @@
-# Making replacement art with Gemini
+# Painting the game with Gemini
 
-The game is complete without this. Every drawing in it is code (`art/sprites`), and any one of them can be swapped for a painted picture.
+36 pictures repaint the whole game. Each one goes like this:
 
-## How
+1. Start a **new** Gemini chat with image generation.
+2. Attach `art/style.jpg` first, then the guide picture `art/guides/<sheet>.jpg`.
+3. Paste the prompt for that sheet from below.
+4. Save the result as `art/gemini/<sheet>.png` (the name must match) and run `npm run art:import`.
 
-1. Open a chat with Gemini image generation. **Attach two pictures**:
-   - `art/custom/capy_happy.png`: the style.
-   - `public/art/<name>.webp`: the current drawing. This keeps the angle and proportions, which the game relies on (the pan's centre must stay the pan's centre).
-2. Paste the **style prompt**, then the line for the picture you want.
-3. Save the result as `art/gemini/<name>.png`. The name must match exactly.
-4. Run `npm run art:import`. It removes the background, trims, resizes and rebuilds. Check it in the game with `npm run dev`.
-5. Not happy? Delete `art/custom/<name>.png` and run `npm run art`.
+The importer removes the magenta, cuts the sheet up and fits every object to the place of the old drawing. To undo one object, delete `art/custom/<name>.png` and run `npm run art`.
 
-Do a few from one group in the same chat; the style stays closer. Pairs such as raw and cooked crossfade in the game, so make them in one chat and ask for the identical outline.
+With a paid Gemini API key in `GEMINI_API_KEY`, `npm run art:gemini -- <sheet> [<sheet>…]` does steps 1 to 3.
 
-## Style prompt
+If a sheet comes back with something missing or moved, ask for it again in a new chat.
 
-> Redraw the object from image 2 in exactly the painting style of image 1. Keep image 2's viewing angle, outline, proportions and position. Style: cozy hand-painted storybook sticker, thick slightly uneven dark maroon ink outline (#4b1d1b) of even weight, soft gouache fill with faint dry-brush texture, warm pastel colours, one soft highlight at the top left and one soft shade at the lower right. One object only, filling the frame with a small margin. Flat plain magenta background (#ff00ff). No cast shadow, no gradient behind the object, no text, no watermark, no extra objects.
+## bg_kitchen
 
-For **backgrounds** use this instead:
+Attach `art/style.jpg` and `art/guides/bg_kitchen.jpg`. Shape: 9:16.
 
-> Repaint image 2 in exactly the painting style of image 1. Keep its composition and the height of every horizontal line. Portrait 9:20, full bleed, soft low-contrast colours so that objects placed on top stand out. No characters, no text, no watermark.
+```text
+Image 1 shows the painting style. Image 2 is a flat placeholder for a game background. Repaint image 2 as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. It shows a cozy cottage kitchen: striped cream wall, sunny window with a scalloped coral awning, wooden shelves crowded with jars, herb pots, cups and copper pans, two glowing pendant lamps, a mint tile strip. Keep the lower third plain, a counter covers it. Keep the layout and the height of every horizontal line of image 2 exactly, but make it far richer and more atmospheric. Portrait 9:16, full bleed. Colours a little softer and paler than the objects in image 1, so things placed on top stand out. No people, no animals, no text, no frame.
+```
 
-## Pictures (83)
+## bg_dining
 
-### Capybara poses (most valuable: today these two are the happy picture with drawn-on hearts or eyebrows)
+Attach `art/style.jpg` and `art/guides/bg_dining.jpg`. Shape: 9:16.
 
-| File name | Size | Add this line |
-| --- | --- | --- |
-| `capy_love` | 670 x 900 | The SAME chef capybara, eyes turned into red hearts, mouth open in delight, one paw giving a thumbs up at chest height, bust view, same crop. |
-| `capy_sad` | 670 x 900 | The SAME chef capybara, comically angry: frowning eyebrows, puffed cheeks, small downturned mouth, bust view, same crop. The game adds the flames. |
+```text
+Image 1 shows the painting style. Image 2 is a flat placeholder for a game background. Repaint image 2 as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. It shows a warm little restaurant corner: windows with coral curtains and sunlight falling in, pendant lamps, plants on the sill, wood panelling. Keep the lower half plain, a table covers it. Keep the layout and the height of every horizontal line of image 2 exactly, but make it far richer and more atmospheric. Portrait 9:16, full bleed. Colours a little softer and paler than the objects in image 1, so things placed on top stand out. No people, no animals, no text, no frame.
+```
 
-### Backgrounds (full-bleed scenes, portrait 9:20, nothing important near the edges)
+## bg_garden
 
-| File name | Size | Add this line |
-| --- | --- | --- |
-| `bg_kitchen` | 1080 x 2400 | A cozy cottage kitchen seen straight on: cream striped wall, window with a scalloped coral awning in the centre, wooden shelves with jars and herb pots left and right, hanging utensils, two coral pendant lamps, mint tile strip; the lower third is plain because a counter covers it. |
-| `bg_dining` | 1080 x 2400 | A warm dining room seen straight on: two windows with coral curtains, small framed heart picture, two pendant lamps, wood panelling below; the lower half is plain because a table covers it. |
-| `bg_garden` | 1080 x 2400 | A vegetable garden seen straight on: blue sky, soft clouds, layered mint hills, picket fence at 60% of the height, bare brown soil from 67% of the height down. |
-| `bg_field` | 1080 x 2400 | The same garden with a lower horizon: fence at 36% of the height, bare brown furrowed soil from 48% of the height down. |
-| `bg_counter` | 1080 x 2400 | A speckled cream stone worktop seen from above, filling the top 70%; below it a wooden edge and mint cabinet doors. |
-| `bg_wood` | 1080 x 2400 | Warm honey wooden planks seen from above, horizontal boards, very low contrast. |
-| `bg_tile` | 1080 x 2400 | Cream square kitchen tiles seen from above, very low contrast. |
-| `bg_mint` | 1080 x 2400 | Mint square kitchen tiles seen from above, very low contrast. |
-| `bg_gingham` | 1080 x 2400 | A coral and cream gingham tablecloth seen from above, flat, no folds. |
-| `bg_gingham_blue` | 1080 x 2400 | A pale blue and cream gingham tablecloth seen from above, flat, no folds. |
+Attach `art/style.jpg` and `art/guides/bg_garden.jpg`. Shape: 9:16.
 
-### Finished dishes (book, clipboard and serving)
+```text
+Image 1 shows the painting style. Image 2 is a flat placeholder for a game background. Repaint image 2 as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. It shows a storybook vegetable garden: blue sky with soft clouds, layered misty hills, hedge, picket fence with little flowers, rich brown soil at the bottom. Keep the layout and the height of every horizontal line of image 2 exactly, but make it far richer and more atmospheric. Portrait 9:16, full bleed. Colours a little softer and paler than the objects in image 1, so things placed on top stand out. No people, no animals, no text, no frame.
+```
 
-| File name | Size | Add this line |
-| --- | --- | --- |
-| `dish_toast` | 520 x 520 | The finished toast dish, seen from directly above, all toppings kept in the same places. |
-| `dish_sandwich` | 520 x 520 | The finished sandwich dish, seen from directly above, all toppings kept in the same places. |
-| `dish_salmon` | 520 x 520 | The finished salmon dish, seen from directly above, all toppings kept in the same places. |
-| `dish_soup` | 520 x 520 | The finished soup dish, seen from directly above, all toppings kept in the same places. |
-| `dish_pancakes` | 520 x 520 | The finished pancakes dish, seen from directly above, all toppings kept in the same places. |
-| `dish_kimbap` | 520 x 520 | The finished kimbap dish, seen from directly above, all toppings kept in the same places. |
-| `dish_smoothie` | 520 x 740 | The finished smoothie dish, seen from directly above, all toppings kept in the same places. |
-| `dish_salad` | 520 x 520 | The finished salad dish, seen from directly above, all toppings kept in the same places. |
-| `dish_ramen` | 520 x 520 | The finished ramen dish, seen from directly above, all toppings kept in the same places. |
-| `dish_steak` | 520 x 520 | The finished steak dish, seen from directly above, all toppings kept in the same places. |
-| `dish_curry` | 520 x 520 | The finished curry dish, seen from directly above, all toppings kept in the same places. |
-| `dish_bento` | 900 x 660 | The finished bento dish, seen from directly above, all toppings kept in the same places. |
+## bg_field
 
-### Ingredients and cooked food
+Attach `art/style.jpg` and `art/guides/bg_field.jpg`. Shape: 9:16.
 
-| File name | Size | Add this line |
-| --- | --- | --- |
-| `salmon_raw` | 440 x 250 | A raw salmon fillet. |
-| `salmon_cooked` | 440 x 250 | The same fillet pan-seared with grill marks. |
-| `steak_raw` | 410 x 310 | A raw marbled steak. |
-| `steak_cooked` | 410 x 310 | The same steak seared dark brown with grill marks. |
-| `steak_sliced` | 460 x 330 | The same steak with a few pink slices cut off. |
-| `egg_raw` | 300 x 290 | A raw egg in a pan: clear glossy white, round yolk. |
-| `egg_fried` | 300 x 290 | The same egg fried: opaque white, crisp edge. |
-| `toast` | 322 x 312 | One slice of golden toast. |
-| `bread` | 322 x 312 | The same slice, untoasted. |
-| `lettuce` | 380 x 320 | A whole romaine lettuce lying sideways, root on the left. |
-| `tomato` | 240 x 240 | A ripe tomato. |
-| `tomato_green` | 240 x 240 | The same tomato, unripe. |
-| `cucumber` | 370 x 180 | A cucumber lying sideways. |
-| `bell_pepper` | 240 x 270 | A yellow bell pepper. |
-| `cucumber_dice` | 370 x 180 | A compact heap of small diced cucumber cubes. |
-| `tomato_dice` | 240 x 240 | A compact heap of small diced tomato cubes. |
-| `pepper_dice` | 240 x 270 | A compact heap of small diced yellow pepper cubes. |
-| `corn_heap` | 260 x 200 | A compact heap of sweetcorn kernels. |
-| `salad_mix` | 440 x 400 | A round heap of mixed diced salad: cucumber, tomato, yellow pepper, onion, corn. |
-| `lemon_half` | 210 x 210 | Half a lemon, cut side up. |
-| `carrot` | 400 x 190 | A carrot lying sideways, leaves on the right. |
-| `broccoli` | 230 x 262 | A broccoli head. |
-| `mushroom` | 230 x 220 | A white mushroom. |
-| `potato` | 290 x 200 | A potato. |
-| `onion` | 220 x 240 | An onion. |
-| `scallion` | 400 x 130 | A bunch of scallions lying sideways. |
-| `strawberry` | 190 x 220 | A strawberry. |
-| `banana` | 370 x 210 | A banana. |
-| `starfruit` | 320 x 200 | A starfruit. |
-| `pancake` | 330 x 320 | One fluffy pancake from above. |
-| `rice_capy` | 420 x 360 | A mound of rice shaped like a capybara head, no face. |
-| `noodles` | 340 x 320 | A swirl of ramen noodles from above. |
+```text
+Image 1 shows the painting style. Image 2 is a flat placeholder for a game background. Repaint image 2 as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. It shows the same garden seen closer: picket fence high up, a big bed of rich brown furrowed soil below. Keep the layout and the height of every horizontal line of image 2 exactly, but make it far richer and more atmospheric. Portrait 9:16, full bleed. Colours a little softer and paler than the objects in image 1, so things placed on top stand out. No people, no animals, no text, no frame.
+```
 
-### Kitchenware
+## bg_counter
 
-| File name | Size | Add this line |
-| --- | --- | --- |
-| `pan` | 520 x 720 | A cast-iron frying pan, handle pointing down. |
-| `pot` | 660 x 540 | A steel pot with two handles, empty. |
-| `stove` | 600 x 720 | A single induction hob. |
-| `toaster` | 440 x 610 | A mint two-slot toaster. |
-| `board` | 640 x 440 | A wooden chopping board. |
-| `knife` | 130 x 560 | A chef knife, blade up. |
-| `spatula` | 170 x 460 | A slotted spatula, head up. |
-| `tongs` | 430 x 130 | Kitchen tongs, tips on the left. |
-| `ladle` | 190 x 520 | A ladle, bowl up. |
-| `whisk` | 180 x 500 | A whisk, wires up. |
-| `corn_can` | 220 x 300 | A closed can of sweetcorn with a pull tab. |
-| `corn_can_open` | 220 x 300 | The same can, open and full. |
-| `corn_can_empty` | 220 x 300 | The same can, open and empty. |
-| `wood_spoon` | 130 x 420 | A wooden cooking spoon, bowl up. |
-| `mayo` | 150 x 370 | A white squeeze bottle with a pointed tip. |
-| `cloth_roll` | 130 x 600 | A rolled-up pink and cream gingham tablecloth, standing upright. |
-| `oil` | 160 x 430 | A glass oil bottle. |
-| `pepper` | 130 x 230 | A pepper shaker. |
-| `salt` | 190 x 230 | An open salt jar. |
-| `milk` | 180 x 330 | A glass milk bottle. |
-| `flour` | 230 x 290 | An open flour bag. |
-| `honey` | 200 x 260 | A honey jar. |
-| `plate` | 480 x 480 | An empty plate with a pink rim, from above. |
-| `bowl_serve` | 480 x 480 | An empty pink bowl, from above. |
-| `bowl_mix` | 520 x 520 | An empty yellow mixing bowl, from above. |
-| `sack_front` | 480 x 480 | The front of a burlap sack with a folded rim, the opening cut away. |
-| `bento` | 860 x 620 | An empty coral bento box with one large and two small compartments. |
+Attach `art/style.jpg` and `art/guides/bg_counter.jpg`. Shape: 9:16.
 
-For the two capybara poses, attach only `capy_happy.png` and replace "the object from image 2" with "this character".
+```text
+Image 1 shows the painting style. Image 2 is a flat placeholder for a game background. Repaint image 2 as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. It shows a speckled cream stone worktop seen from above, with a wooden edge and mint cabinet doors below it. Keep the layout and the height of every horizontal line of image 2 exactly, but make it far richer and more atmospheric. Portrait 9:16, full bleed. Colours a little softer and paler than the objects in image 1, so things placed on top stand out. No people, no animals, no text, no frame.
+```
 
-Anything else in `public/art` can be replaced the same way: use its file name and describe what it shows.
+## bg_wood
+
+Attach `art/style.jpg` and `art/guides/bg_wood.jpg`. Shape: 9:16.
+
+```text
+Image 1 shows the painting style. Image 2 is a flat placeholder for a game background. Repaint image 2 as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. It shows warm honey wooden planks seen from above, soft grain, very low contrast. Keep the layout and the height of every horizontal line of image 2 exactly, but make it far richer and more atmospheric. Portrait 9:16, full bleed. Colours a little softer and paler than the objects in image 1, so things placed on top stand out. No people, no animals, no text, no frame.
+```
+
+## bg_mint
+
+Attach `art/style.jpg` and `art/guides/bg_mint.jpg`. Shape: 9:16.
+
+```text
+Image 1 shows the painting style. Image 2 is a flat placeholder for a game background. Repaint image 2 as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. It shows mint glazed kitchen tiles seen from above, very low contrast. Keep the layout and the height of every horizontal line of image 2 exactly, but make it far richer and more atmospheric. Portrait 9:16, full bleed. Colours a little softer and paler than the objects in image 1, so things placed on top stand out. No people, no animals, no text, no frame.
+```
+
+## bg_tile
+
+Attach `art/style.jpg` and `art/guides/bg_tile.jpg`. Shape: 9:16.
+
+```text
+Image 1 shows the painting style. Image 2 is a flat placeholder for a game background. Repaint image 2 as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. It shows cream glazed kitchen tiles seen from above, very low contrast. Keep the layout and the height of every horizontal line of image 2 exactly, but make it far richer and more atmospheric. Portrait 9:16, full bleed. Colours a little softer and paler than the objects in image 1, so things placed on top stand out. No people, no animals, no text, no frame.
+```
+
+## bg_gingham
+
+Attach `art/style.jpg` and `art/guides/bg_gingham.jpg`. Shape: 9:16.
+
+```text
+Image 1 shows the painting style. Image 2 is a flat placeholder for a game background. Repaint image 2 as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. It shows a coral and cream gingham tablecloth seen from above, soft linen weave, flat. Keep the layout and the height of every horizontal line of image 2 exactly, but make it far richer and more atmospheric. Portrait 9:16, full bleed. Colours a little softer and paler than the objects in image 1, so things placed on top stand out. No people, no animals, no text, no frame.
+```
+
+## bg_gingham_blue
+
+Attach `art/style.jpg` and `art/guides/bg_gingham_blue.jpg`. Shape: 9:16.
+
+```text
+Image 1 shows the painting style. Image 2 is a flat placeholder for a game background. Repaint image 2 as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. It shows a pale blue and cream gingham tablecloth seen from above, soft linen weave, flat. Keep the layout and the height of every horizontal line of image 2 exactly, but make it far richer and more atmospheric. Portrait 9:16, full bleed. Colours a little softer and paler than the objects in image 1, so things placed on top stand out. No people, no animals, no text, no frame.
+```
+
+## kitchen_front
+
+Attach `art/style.jpg` and `art/guides/kitchen_front.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a flat placeholder for one game picture. Repaint it as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. It shows the kitchen counter in front of the room, cut out: wooden top, mint cabinet doors with round knobs. Keep the outline, position and size of image 2. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## table_front
+
+Attach `art/style.jpg` and `art/guides/table_front.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a flat placeholder for one game picture. Repaint it as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. It shows a bare wooden dining table seen from the front, cut out: honey wooden top, darker panel and legs below. Keep the outline, position and size of image 2. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## capy_love
+
+Attach `art/style.jpg` and `art/guides/capy_love.jpg`. Shape: 3:4.
+
+```text
+Image 1 shows the painting style. Image 2 is a flat placeholder for one game picture. Repaint it as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. It shows the chef capybara from the style picture with big red heart eyes and a delighted open smile. Same bust pose, same hat with the tangerine, same crop. Keep the outline, position and size of image 2. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## capy_sad
+
+Attach `art/style.jpg` and `art/guides/capy_sad.jpg`. Shape: 3:4.
+
+```text
+Image 1 shows the painting style. Image 2 is a flat placeholder for one game picture. Repaint it as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. It shows the chef capybara from the style picture, comically angry: slanted eyebrows, puffed cheeks, small pout. Same bust pose, same hat with the tangerine, same crop. Keep the outline, position and size of image 2. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## stove
+
+Attach `art/style.jpg` and `art/guides/stove.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 4 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 4 separate objects, 2 per row, not touching each other. Row 1: an induction hob, one round plate, one knob; an empty cast-iron frying pan from above, handle pointing down. Row 2: an empty steel pot from above with two handles; a mint two-slot toaster. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## garden
+
+Attach `art/style.jpg` and `art/guides/garden.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 4 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 4 separate objects, 2 per row, not touching each other. Row 1: a climbing tomato plant with leaves and no fruit; a wooden trellis with a climbing vine and no fruit. Row 2: a low strawberry bush with leaves and no fruit; a small bunch of flowers. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## paper
+
+Attach `art/style.jpg` and `art/guides/paper.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 4 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 4 separate objects, 2 per row, not touching each other. Row 1: an open recipe book page with empty paper; a wooden clipboard with an empty sheet of paper. Row 2: an empty wooden sign; an oven mitt. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## blender
+
+Attach `art/style.jpg` and `art/guides/blender.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 4 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 4 separate objects, 2 per row, not touching each other. Row 1: the inside back of an open burlap sack; the front of the same burlap sack. Row 2: only the motor base of a blender, in the lower part; a rolled-up pink gingham tablecloth standing upright. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## sink
+
+Attach `art/style.jpg` and `art/guides/sink.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 9 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 9 separate objects, 3 per row, not touching each other. Row 1: an empty blue-grey enamel kitchen sink from above; an empty wire basket from above; a curved chrome tap. Row 2: a sink drain; a pink rubber plug; a red round tap knob. Row 3: the open flap of a built-in bin; a small mound of soil; a small hole in soil. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## dishes
+
+Attach `art/style.jpg` and `art/guides/dishes.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 9 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 9 separate objects, 3 per row, not touching each other. Row 1: an empty plate with a pink rim, from above; a small empty plate, tilted view; a small empty round dish. Row 2: an empty rectangular dish; an empty oval platter; an empty yellow mixing bowl from above. Row 3: an empty pink bowl from above; a tiny empty sauce bowl; a folded napkin. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## wood
+
+Attach `art/style.jpg` and `art/guides/wood.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 9 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 9 separate objects, 3 per row, not touching each other. Row 1: a wooden chopping board; an empty coral bento box: one large and two small compartments; an empty wooden serving tray. Row 2: an empty woven basket; a flat bamboo sushi mat; the same bamboo mat rolled up. Row 3: a coral square napkin turned like a diamond; an open egg carton; one sheet of nori. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## tools
+
+Attach `art/style.jpg` and `art/guides/tools.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 9 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 9 separate objects, 3 per row, not touching each other. Row 1: a chef knife, blade up; a slotted spatula, head up; a ladle, bowl up. Row 2: a whisk, wires up; a potato masher, head up; a wooden spoon, bowl up. Row 3: kitchen tongs, tips on the left; an empty spoon, bowl on the left; the same spoon full of salt. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## cutlery
+
+Attach `art/style.jpg` and `art/guides/cutlery.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 9 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 9 separate objects, 3 per row, not touching each other. Row 1: a fork; a table knife; a table spoon. Row 2: a pair of chopsticks; a white squeeze bottle, tip up; a red squeeze bottle, tip up. Row 3: a cream squeeze bottle, tip up; a glass oil bottle, opaque; a pepper shaker. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## pantry
+
+Attach `art/style.jpg` and `art/guides/pantry.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 9 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 9 separate objects, 3 per row, not touching each other. Row 1: an open salt jar; an open flour bag; a honey jar. Row 2: a milk bottle; a closed can of sweetcorn with a pull tab; the same can, open and full of corn. Row 3: the same can, open and empty; a block of butter; a garlic bulb. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## tomato
+
+Attach `art/style.jpg` and `art/guides/tomato.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 9 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 9 separate objects, 3 per row, not touching each other. Row 1: a ripe tomato; the same tomato, green and unripe; the same tomato, sliced and still in shape. Row 2: a cut-off tomato top; one round tomato slice; a heap of tomato cubes. Row 3: a cucumber; the same cucumber, sliced and still in shape; a cut-off cucumber end. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## greens
+
+Attach `art/style.jpg` and `art/guides/greens.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 9 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 9 separate objects, 3 per row, not touching each other. Row 1: one round cucumber slice; a heap of cucumber cubes; a romaine lettuce lying sideways. Row 2: the same lettuce, chopped and still in shape; a cut-off lettuce root; one frilly lettuce leaf. Row 3: a yellow bell pepper; a cut-off pepper stem; a heap of yellow pepper cubes. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## roots
+
+Attach `art/style.jpg` and `art/guides/roots.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 9 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 9 separate objects, 3 per row, not touching each other. Row 1: a carrot; the same carrot, sliced and still in shape; cut-off carrot leaves. Row 2: one carrot slice; an onion; the same onion, peeled and sliced. Row 3: a cut-off onion root; a potato; the same potato, sliced. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## forest
+
+Attach `art/style.jpg` and `art/guides/forest.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 9 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 9 separate objects, 3 per row, not touching each other. Row 1: a mushroom; the same mushroom, sliced and still in shape; one mushroom slice. Row 2: a broccoli head; the same broccoli, cut into florets; one broccoli floret. Row 3: a bunch of scallions; the same scallions, chopped and still in shape; loose chopped scallion rings. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## fruit
+
+Attach `art/style.jpg` and `art/guides/fruit.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 9 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 9 separate objects, 3 per row, not touching each other. Row 1: a strawberry; the same strawberry, sliced and still in shape; one strawberry slice. Row 2: a cut-off strawberry top; a banana; the same banana, peeled and sliced. Row 3: one banana slice; a few blueberries; one blueberry. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## bright
+
+Attach `art/style.jpg` and `art/guides/bright.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 9 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 9 separate objects, 3 per row, not touching each other. Row 1: a starfruit; the same starfruit, sliced and still in shape; one star-shaped starfruit slice. Row 2: half a lemon, cut side up; one lemon slice; a fan of avocado slices. Row 3: a heap of sweetcorn kernels; a round heap of mixed diced salad; a sprig of mint. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## eggs
+
+Attach `art/style.jpg` and `art/guides/eggs.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 9 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 9 separate objects, 3 per row, not touching each other. Row 1: a brown egg; the left half of a cracked egg shell; the right half of a cracked egg shell. Row 2: a few empty egg shells; a raw egg just cracked into a pan: pale glossy white, round yolk; the same egg fried: opaque white, golden crisp edge. Row 3: egg yolks; half a boiled egg; a sprig of rosemary. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## mains
+
+Attach `art/style.jpg` and `art/guides/mains.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 9 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 9 separate objects, 3 per row, not touching each other. Row 1: a slice of white bread; the same slice, golden toasted; a small pat of butter. Row 2: a raw salmon fillet; the same fillet, seared golden with grill marks; a little octopus sausage, raw and pale. Row 3: a raw marbled steak; the same steak, seared brown with grill marks; the same steak, partly cut into pink slices. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## rice
+
+Attach `art/style.jpg` and `art/guides/rice.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 9 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 9 separate objects, 3 per row, not touching each other. Row 1: a little octopus sausage, fried; tofu cubes; a scoop of rice. Row 2: a round bed of rice from above; rice shaped like a capybara head, without a face; a small piece of nori. Row 3: a nest of dry noodles; a swirl of ramen noodles; a block of curry roux. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## rolls
+
+Attach `art/style.jpg` and `art/guides/rolls.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 4 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 4 separate objects, 2 per row, not touching each other. Row 1: rice spread flat in a rectangle; a whole kimbap roll. Row 2: the same kimbap roll, sliced and still in shape; one kimbap piece, cut side up. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## batter
+
+Attach `art/style.jpg` and `art/guides/batter.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 9 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 9 separate objects, 3 per row, not touching each other. Row 1: a round puddle of pancake batter; the same puddle with bubbles; one fluffy golden pancake, the same outline. Row 2: a round pool of batter from above; a round pool of tomato soup from above; a round pool of curry from above. Row 3: a round pool of golden broth from above; a ladle of curry spread out; a heap of flour. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
+
+## icons
+
+Attach `art/style.jpg` and `art/guides/icons.jpg`. Shape: 1:1.
+
+```text
+Image 1 shows the painting style. Image 2 is a sheet of 16 flat placeholder drawings for a cooking game. Repaint every one as a finished illustration in the style of image 1: cozy hand-painted storybook game art: slightly wobbly dark maroon ink outlines (#4b1d1b) of even weight, rich gouache and coloured-pencil texture, warm pastel colours, real volume with soft light from the top left and warm shading at the lower right, small charming details. Do not just trace them: add believable texture, volume and appetising detail inside each outline. Keep each object's position, size, viewing angle, direction and silhouette, because the game relies on them. Exactly 16 separate objects, 4 per row, not touching each other. Row 1: pause button; clock; light bulb; frozen clock. Row 2: heart; coin; gold star; empty grey star, same outline. Row 3: padlock; shopping cart; gear; calendar. Row 4: little house; round arrow; book; close button. Background: one flat pure magenta (#ff00ff), also inside holes and gaps. No cast shadows, no glow, no grid lines, no text, no labels.
+```
