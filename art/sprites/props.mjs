@@ -141,7 +141,7 @@ sprite('toaster', 440, 610,
   shape(R(208, 412, 24, 118, 10), '#3f5a50', { sw: 5 }) + shape(E(110, 512, 22), '#d8f3dc', { sh: '#83bb92', sw: 5 }) + fill(E(330, 512, 12), '#ef7d72') + fill(E(366, 512, 12), '#f6d98a'));
 /** Front wall of each slot, drawn over the bread. */
 sprite('toaster_lip', 330, 60, fill('M4 6H326V52H4z', '#a9d9b4') + line('M4 6H326', '#5f8f6f', 7));
-sprite('lever', 140, 80, shape(R(8, 14, 124, 58, 24), '#3b5148', { sw: 6 }) + shape(R(8, 8, 124, 46, 22), '#5f7f72', { sh: '#48635a', hi: '#8fb5a2', sw: 6 }));
+sprite('lever', 140, 80, shape(R(8, 14, 124, 58, 24), '#6d9c80', { sw: 6 }) + shape(R(8, 8, 124, 46, 22), '#b5dcc0', { sh: '#93c4a4', hi: '#e2f5e4', sw: 6 }));
 sprite('carton', 340, 200, shape(R(10, 40, 320, 150, 60), '#cbb68c', { sh: '#ae976d' }) + shape(R(10, 14, 320, 140, 64), '#efe0b8', { sh: '#dbc794', hi: '#fff6dc' }) + [96, 244].map((x) => shape(E(x, 84, 60, 52), '#cbb68c', { sw: 5, in: fill(E(x, 98, 54, 44), '#dbc794') })).join(''));
 const SACK = '#e3b77f', SACK_D = '#c08c55', SACK_L = '#f6d9a8';
 sprite('sack_back', 480, 480, shape(S([[40, 80], [120, 28], [240, 14], [370, 28], [444, 78], [400, 150], [240, 170], [84, 150]]), '#8a5a3c', { in: fill(S([[70, 90], [240, 50], [420, 92], [400, 200], [80, 200]]), '#6e432e') }));

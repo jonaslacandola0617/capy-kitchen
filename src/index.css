@@ -8,7 +8,7 @@
 }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 html, body, #root { height: 100%; overflow: hidden; overscroll-behavior: none; }
-body { background: #dfa05e url('/art/bg_wood.webp') center / 720px; color: var(--ink); font-family: Nunito, system-ui, sans-serif; font-weight: 700; font-size: calc(var(--u) * 42); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+body { background: #dfa05e var(--bg_wood) center / 720px; color: var(--ink); font-family: Nunito, system-ui, sans-serif; font-weight: 700; font-size: calc(var(--u) * 42); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 h1, h2, strong, .btn, .time, .num { font-family: Fredoka, Nunito, system-ui, sans-serif; font-weight: 600; }
 h1, h2, p { text-align: center; }
 h2 { font-size: calc(var(--u) * 78); line-height: 1.1; }
@@ -52,7 +52,7 @@ h1 span { color: var(--coral-d); }
 .load i { display: block; height: 100%; background: var(--green); transition: width .2s; }
 
 /* home */
-.home { background: #fbe3c2 url('/art/bg_kitchen.webp') center calc(50% - var(--u) * 0) / calc(var(--u) * 1080) auto; }
+.home { background: #fbe3c2 var(--bg_kitchen) center calc(50% - var(--u) * 0) / calc(var(--u) * 1080) auto; }
 .home > * { position: absolute; }
 .home .topbar { top: 0; left: 0; right: 0; }
 .logo { top: calc(var(--u) * 190 + var(--top)); left: calc(var(--u) * 140); animation: swing 5s ease-in-out infinite; transform-origin: 50% -20%; z-index: 2; }
@@ -70,7 +70,7 @@ h1 span { color: var(--coral-d); }
 .tally { bottom: calc(var(--u) * 100 + var(--bot)); display: flex; align-items: center; gap: calc(var(--u) * 14); background: var(--paper); border: calc(var(--u) * 6) solid var(--ink); border-radius: calc(var(--u) * 40); padding: calc(var(--u) * 4) calc(var(--u) * 30); }
 
 /* book */
-.book-screen { background: #dfa05e url('/art/bg_gingham.webp') center / calc(var(--u) * 1080) auto; justify-content: space-between; padding-bottom: calc(var(--u) * 40 + var(--bot)); }
+.book-screen { background: #dfa05e var(--bg_gingham) center / calc(var(--u) * 1080) auto; justify-content: space-between; padding-bottom: calc(var(--u) * 40 + var(--bot)); }
 .deco { position: absolute; }
 .mitt { left: calc(var(--u) * -60); bottom: calc(var(--u) * 10); transform: rotate(14deg); }
 .spat { right: calc(var(--u) * 20); bottom: calc(var(--u) * -120); transform: rotate(-16deg); }

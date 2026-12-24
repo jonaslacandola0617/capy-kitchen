@@ -120,7 +120,7 @@ type VegName = keyof typeof VEG;
 const drawWater = (level: () => number) => (c: CanvasRenderingContext2D, p: Prop, t: number) => {
   const k = level();
   if (k <= 0.01) return;
-  const w = p.w, h = 318;
+  const w = p.w, h = 330;
   c.globalAlpha *= 0.72 * Math.min(1, k * 1.4);
   c.fillStyle = '#7fcdea';
   c.beginPath();
@@ -146,7 +146,7 @@ export const prep = (...list: VegName[]) =>
     let level = 0, flowing = false;
     s.add('sink', 'sink', 540, 500, 1010, { z: 1, flat: true });
     s.add('drain', 'drain', 640, 545, 92, { z: 2, flat: true });
-    s.add('water', null, 516, 522, 780, { z: 6, flat: true, draw: drawWater(() => level) });
+    s.add('water', null, 493, 498, 722, { z: 6, flat: true, draw: drawWater(() => level) });
     s.add('basket', 'basket', 226, 500, 300, { z: 7 });
     s.add('flow', null, 592, 415, 10, {
       z: 8, flat: true, draw: (c, _p, t) => {

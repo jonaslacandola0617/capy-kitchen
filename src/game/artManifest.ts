@@ -251,3 +251,5 @@ export const ART = {
   capy_sad: [670, 900],
 } as const satisfies Record<string, readonly [number, number]>;
 export type ArtName = keyof typeof ART;
+/** Changes with the pictures, so phones never show old ones from their cache. */
+export const ART_VERSION = 'efe6a497';

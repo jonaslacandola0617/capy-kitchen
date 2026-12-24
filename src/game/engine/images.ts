@@ -1,7 +1,7 @@
-import { ART, type ArtName } from '../artManifest';
+import { ART_VERSION, ART, type ArtName } from '../artManifest';
 
 const cache = new Map<ArtName, HTMLImageElement>();
-export const artUrl = (name: ArtName) => `${import.meta.env.BASE_URL}art/${name}.webp`;
+export const artUrl = (name: ArtName) => `${import.meta.env.BASE_URL}art/${name}.webp?v=${ART_VERSION}`;
 
 export function getImage(name: ArtName): HTMLImageElement {
   let i = cache.get(name);

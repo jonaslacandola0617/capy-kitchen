@@ -1,24 +1,26 @@
 /**
- * npm run art:import
+ * npm run art:import            every picture in art/gemini
+ * node art/import.mjs fruit     only this sheet
  *
  * Takes repainted sheets from art/gemini/<sheet>.png (or .jpg/.webp), removes the magenta, cuts them
- * up and writes one art/custom/<sprite>.png per object. The build then uses those pictures instead of
+ * up and writes one art/custom/<sprite>.webp per object. The build then uses those pictures instead of
  * the drawings. A file named after a single sprite works too.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-import { SPRITES, toSvg } from './lib.mjs';
+import { SPRITES, toSvg, painted } from './lib.mjs';
 import { SHEETS, layout, KEY } from './sheets.mjs';
 
 const dir = path.resolve(import.meta.dirname, 'gemini'), out = path.resolve(import.meta.dirname, 'custom');
 fs.mkdirSync(dir, { recursive: true });
-const files = fs.readdirSync(dir).filter((f) => /\.(png|jpe?g|webp)$/i.test(f));
+const only = process.argv.slice(2), SAVE = { quality: 94, alphaQuality: 100, effort: 5 };
+const files = fs.readdirSync(dir).filter((f) => /\.(png|jpe?g|webp)$/i.test(f) && (!only.length || only.includes(path.parse(f).name)));
 if (!files.length) console.log('Nothing in art/gemini yet. See art/PROMPTS.md.');
 
 /** Where the drawing itself sits inside its canvas; the painted one is put in the same place. */
 async function drawnBox(name) {
-  const s = SPRITES[name], alias = path.join(out, `${s.alias}.png`);
+  const s = SPRITES[name], alias = s.alias && painted(s.alias);
   const { data, info } = await sharp(s.alias ? alias : Buffer.from(toSvg(s))).resize(s.w, s.h, { fit: 'fill' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   return box(info.width, info.height, (i) => data[i * 4 + 3] > 60);
 }
@@ -86,15 +88,32 @@ function split(data, w, h, L) {
   });
 }
 
+/** Pictures Gemini tends to change the shape of. */
+const FIT = {
+  stretch: ['sink', 'mound', 'hole', 'kitchen_front', 'table_front'],
+  /** Cut a part of the painting (fractions x, y, w, h) before placing it: counters run off both sides of the screen. */
+  crop: { kitchen_front: [0.068, 0, 0.864, 0.985], carton: [0, 0.44, 1, 0.56] },
+  /** Make a wide book tall by stretching only the plain strip between its rings. */
+  middle: { book: [0.42, 0.53] },
+};
+async function reshape(name, cut) {
+  const { width: w, height: h } = await sharp(cut).metadata(), c = FIT.crop[name], m = FIT.middle[name];
+  if (c) return sharp(cut).extract({ left: Math.round(c[0] * w), top: Math.round(c[1] * h), width: Math.floor(c[2] * w), height: Math.floor(c[3] * h) }).png().toBuffer();
+  if (!m) return cut;
+  const s = SPRITES[name], tall = Math.round((w * s.h) / s.w), a = Math.round(m[0] * h), b = Math.round(m[1] * h), mid = tall - a - (h - b);
+  const strip = (top, height, to) => sharp(cut).extract({ left: 0, top, width: w, height }).resize(w, to, { fit: 'fill' }).png().toBuffer();
+  return sharp({ create: { width: w, height: tall, channels: 4, background: '#0000' } }).composite([{ input: await strip(0, a, a), left: 0, top: 0 }, { input: await strip(a, b - a, mid), left: 0, top: a }, { input: await strip(b, h - b, h - b), left: 0, top: a + mid }]).png().toBuffer();
+}
 async function place(name, cut, note) {
+  cut = await reshape(name, cut);
   const s = SPRITES[name], d = await drawnBox(name), { width, height } = await sharp(cut).metadata();
   // Same size and centre as the drawing. Small differences in proportion are stretched away.
-  const rx = d.w / width, ry = d.h / height, r = Math.min(rx, ry), lim = r * 1.1;
+  const rx = d.w / width, ry = d.h / height, r = Math.min(rx, ry), lim = FIT.stretch.includes(name) ? 1e9 : r * 1.1;
   const w = Math.max(1, Math.round(width * Math.min(rx, lim))), h = Math.max(1, Math.round(height * Math.min(ry, lim)));
   const off = Math.max(rx, ry) / r;
   const input = await sharp(cut).resize(w, h, { fit: 'fill' }).png().toBuffer();
-  await sharp({ create: { width: s.w, height: s.h, channels: 4, background: '#0000' } }).composite([{ input, left: Math.max(0, Math.round(d.x + (d.w - w) / 2)), top: Math.max(0, Math.round(d.y + (d.h - h) / 2)) }]).png().toFile(path.join(out, `${name}.png`));
-  console.log(`  ${name}${off > 1.25 ? `   <- CHECK: shape differs a lot from the drawing (${off.toFixed(2)}x)` : ''}${note ?? ''}`);
+  await sharp({ create: { width: s.w, height: s.h, channels: 4, background: '#0000' } }).composite([{ input, left: Math.max(0, Math.round(d.x + (d.w - w) / 2)), top: Math.max(0, Math.round(d.y + (d.h - h) / 2)) }]).webp(SAVE).toFile(path.join(out, `${name}.webp`));
+  console.log(`  ${name}${off > 1.25 && !FIT.stretch.includes(name) ? `   <- CHECK: shape differs a lot from the drawing (${off.toFixed(2)}x)` : ''}${note ?? ''}`);
 }
 
 let bad = 0;
@@ -106,7 +125,7 @@ for (const f of files) {
     const sheet = SHEETS[id] ? layout(id) : { bg: SPRITES[id].opaque, w: 1024, h: 1024, cells: [{ name: id, cx: 512, cy: 512 }] };
     if (sheet.bg) {
       const { w, h } = SPRITES[sheet.cells[0].name];
-      await sharp(src).resize(w, h, { fit: 'cover' }).png().toFile(path.join(out, `${sheet.cells[0].name}.png`));
+      await sharp(src).resize(w, h, { fit: 'cover' }).webp(SAVE).toFile(path.join(out, `${sheet.cells[0].name}.webp`));
       console.log(`  ${sheet.cells[0].name}`);
       continue;
     }

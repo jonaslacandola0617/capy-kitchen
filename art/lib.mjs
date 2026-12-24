@@ -7,9 +7,17 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import sharp from 'sharp';
 
 export const INK = '#4b1d1b';
 export const SW = 7;
+
+/** The painted version of a sprite, if there is one: art/custom/<name>.webp or .png. */
+const dir = path.join(import.meta.dirname, 'custom');
+const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /\.(webp|png)$/.test(f)) : [];
+export const painted = (name) => files.filter((f) => path.parse(f).name === name).map((f) => path.join(dir, f))[0];
+/** The same as PNG data for pictures inside drawings: the SVG renderer cannot read WebP. Backgrounds are never nested. */
+const inline = new Map(await Promise.all(files.filter((f) => !f.startsWith('bg_')).map(async (f) => [path.parse(f).name, (await sharp(path.join(dir, f)).resize(520, 520, { fit: 'inside', withoutEnlargement: true }).png({ compressionLevel: 3 }).toBuffer()).toString('base64')])));
 
 let uid = 0;
 export const id = () => `i${(uid += 1).toString(36)}`;
@@ -97,9 +105,9 @@ export function sprite(name, w, h, body, o = {}) {
 export function use(name, x, y, w, rot = 0, extra = '') {
   const s = SPRITES[name];
   if (!s) throw new Error(`unknown sprite ${name}`);
-  const k = w / s.w, own = path.join(import.meta.dirname, 'custom', `${name}.png`);
+  const k = w / s.w, own = inline.get(name);
   // A painted version is also used inside dishes and scenes.
-  const body = fs.existsSync(own) ? `<image width="${s.w}" height="${s.h}" href="data:image/png;base64,${fs.readFileSync(own).toString('base64')}"/>` : s.body;
+  const body = own ? `<image width="${s.w}" height="${s.h}" href="data:image/png;base64,${own}"/>` : s.body;
   return `<g transform="translate(${f(x)} ${f(y)}) rotate(${rot}) scale(${f(k * 1000) / 1000}) translate(${-s.w / 2} ${-s.h / 2})" ${extra}>${body}</g>`;
 }
 
