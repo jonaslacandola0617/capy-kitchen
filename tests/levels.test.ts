@@ -36,11 +36,33 @@ describe.each(LEVELS)('level $name', (level) => {
     expect(s.finished).toBe(true);
   });
 
+  it('puts one ingredient at a time on the table', () => {
+    for (const def of level.scenes) {
+      const s = new Scene();
+      def.build(s);
+      const check = () => {
+        const kinds = new Set(s.props.filter((p) => p.food && p.drag && !p.hidden && p.art !== 'tomato_green').map((p) => p.id.replace(/_?\d+$/, '')));
+        expect(kinds.size, `${def.name}: ${[...kinds].join(', ')}`).toBeLessThan(2);
+      };
+      check();
+      for (const dt of playScene(s)) { s.update(dt); check(); }
+    }
+  });
+
+  it('the helping hand shows every move in every scene', () => {
+    level.scenes.forEach((_, startAt) => {
+      const run = new Run(level, { timed: true, startAt });
+      for (let i = 0; i < 60 * 3; i++) run.update(1 / 60);
+      expect(run.guide).toEqual(run.scene.gesture());
+      expect(run.guide).not.toBeNull();
+    });
+  });
+
   it('keeps everything the player touches inside the safe area', () => {
     for (const def of level.scenes) {
       const s = new Scene();
       def.build(s);
-      for (const p of s.props.filter((q) => q.drag && !q.hidden)) {
+      for (const p of s.props.filter((q) => q.drag)) {
         expect(p.x, `${def.name}/${p.id} x`).toBeGreaterThan(20);
         expect(p.x, `${def.name}/${p.id} x`).toBeLessThan(1060);
         expect(p.y, `${def.name}/${p.id} y`).toBeGreaterThan(230);
@@ -91,12 +113,34 @@ describe('rules', () => {
     expect(g.y).toBeCloseTo(home.y, 0);
   });
   it('a tomato in the cucumber sack is a mistake, in its own sack it is not', () => {
+    const s = new Scene();
+    for (const [i, crop] of (['tomato', 'cucumber'] as const).entries()) {
+      s.add(`sack_${crop}`, 'sack_front', 300 + i * 480, 1500, 300);
+      s.add(crop, crop, 300 + i * 480, 700, 200, { drag: true, food: true });
+      s.drag(crop, { item: crop, to: `sack_${crop}` });
+    }
+    dragTo(s, 'tomato', s.get('sack_cucumber'));
+    expect(s.mistakes).toBe(1);
+    dragTo(s, 'tomato', s.get('sack_tomato'));
+    expect(s.mistakes).toBe(1);
+    expect(s.isDone('tomato')).toBe(true);
+  });
+  it('the cucumbers arrive when the tomatoes are in their sack', () => {
     const s = build(1, 1);
-    dragTo(s, 'tomato0', s.get('sack_cucumber'));
-    expect(s.mistakes).toBe(1);
-    dragTo(s, 'tomato0', s.get('sack_tomato'));
-    expect(s.mistakes).toBe(1);
-    expect(s.isDone('tomato0')).toBe(true);
+    expect(s.get('cucumber0').hidden).toBe(true);
+    for (const id of ['tomato0', 'tomato1', 'tomato2']) dragTo(s, id, s.get('sack_tomato'));
+    step(s, 1);
+    expect(s.get('cucumber0').hidden).toBe(false);
+    expect(s.get('vine').hidden).toBe(true);
+    expect(s.mistakes).toBe(0);
+  });
+  it('the sandwich starts with bread only, then the lettuce', () => {
+    const s = build(1, 5), out = () => [...new Set(s.props.filter((p) => p.food && p.drag && !p.hidden).map((p) => p.art))];
+    expect(out()).toEqual(['toast']);
+    const bot = playScene(s);
+    const order = ['toast'];
+    for (let i = 0; i < 60 * 120 && !s.finished; i++) { bot.next(); s.update(1 / 60); const [a] = out(); if (a && a !== order[order.length - 1]) order.push(a); }
+    expect(order).toEqual(['toast', 'lettuce_leaf', 'cucumber_slice', 'tomato_slice', 'egg_fried', 'toast']);
   });
   it('dropping food on nothing just sends it home', () => {
     const s = build(1, 1);
@@ -104,8 +148,13 @@ describe('rules', () => {
     expect(s.mistakes).toBe(0);
   });
   it('using something before its turn is a mistake that shows what comes first', () => {
-    const s = build(0, 1);
-    dragTo(s, 'food0_0', s.get('pan'));
+    const s = new Scene();
+    s.add('pan', 'pan', 300, 600, 300, { drag: true });
+    s.add('hob', 'stove_glow', 700, 600, 300);
+    s.add('egg', 'egg', 300, 1400, 120, { drag: true, food: true });
+    s.drag('pan', { item: 'pan', to: 'hob' });
+    s.drag('egg', { item: 'egg', to: 'pan', needs: ['pan'] });
+    dragTo(s, 'egg', s.get('pan'));
     expect(s.mistakes).toBe(1);
     expect(s.bubble?.mood).toBe('angry');
     expect(s.bubble?.icon).toBe('pan');
@@ -118,11 +167,6 @@ describe('rules', () => {
     s.up();
     dragTo(s, 'spatula', { x: 650, y: 670 });
     expect(s.mistakes).toBe(0);
-  });
-  it('salting the salad before the vegetables are in is a mistake', () => {
-    const s = build(7, 2);
-    dragTo(s, 'spoon', s.get('bowl'));
-    expect(s.mistakes).toBe(1);
   });
   it('a planted lettuce is pulled first; one long press can pull and carry it', () => {
     const s = build(1, 0), l = s.get('lettuce0');
@@ -153,6 +197,14 @@ describe('rules', () => {
     expect(run.phase).toBe('timeup');
     run.extend(60);
     expect(run.phase).toBe('play');
+  });
+  it('with the helping hand off the hand waits for the light bulb', () => {
+    const run = new Run(LEVELS[1], { timed: true, helper: false });
+    for (let i = 0; i < 60 * 20; i++) run.update(1 / 60);
+    expect(run.guide).toBeNull();
+    expect(run.hint()).toBe(true);
+    run.update(1 / 60);
+    expect(run.guide).not.toBeNull();
   });
   it('without a timer the level never ends early', () => {
     const run = new Run(LEVELS[0], { timed: false });

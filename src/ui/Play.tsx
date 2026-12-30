@@ -8,7 +8,7 @@ import { LEVELS, type Level } from '../game/levels';
 import { FREEZE_SECONDS, Run } from '../game/run';
 import { getSave, LEVEL_COINS, loseHeart, update, useSave, winLevel } from '../game/save';
 import { playSfx } from '../game/sfx';
-import { Art, Btn, Dialog, Stars } from './kit';
+import { Art, Btn, Dialog, dishW, Stars } from './kit';
 import { SettingsPopup } from './Popups';
 
 const mmss = (t: number) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
@@ -19,8 +19,8 @@ const E2E = Math.min(8, Number(new URLSearchParams(location.search).get('e2e')) 
 export function Play({ level, onQuit, onHome, onNext, onReplay }: { level: Level; onQuit: () => void; onHome: () => void; onNext: () => void; onReplay: () => void }) {
   const save = useSave();
   const canvas = useRef<HTMLCanvasElement>(null);
-  // Changing the timer setting mid-level applies from the next level.
-  const run = useMemo(() => new Run(level, { timed: getSave().settings.timer, startAt: import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('scene') ?? 0) || 0 : 0 }), [level]);
+  // Changing the timer or helper setting mid-level applies from the next level.
+  const run = useMemo(() => new Run(level, { timed: getSave().settings.timer, helper: getSave().settings.helper, startAt: import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('scene') ?? 0) || 0 : 0 }), [level]);
   const v = useSyncExternalStore(run.subscribe, run.getView);
   const [ready, setReady] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -116,7 +116,7 @@ export function Play({ level, onQuit, onHome, onNext, onReplay }: { level: Level
         <div className="clock">
           {run.opts.timed
             ? <div className={`time ${low ? 'low' : ''} ${v.frozen ? 'frozen' : ''}`} role="timer"><Art n={v.frozen ? 'ui_freeze' : 'ui_clock'} w={64} />{mmss(v.time)}{v.frozen > 0 && <em>{v.frozen}</em>}</div>
-            : <div className="time"><Art n={level.dish} w={level.dish === 'dish_smoothie' ? 44 : 66} />{level.name}</div>}
+            : <div className="time"><Art n={level.dish} w={dishW(level.dish, 60)} />{level.name}</div>}
           <div className="bar" role="progressbar" aria-label="Scenes finished" aria-valuemin={0} aria-valuemax={v.count} aria-valuenow={v.index}>
             {Array.from({ length: v.count }, (_, i) => <i key={i}><b style={{ width: `${i < v.index || v.phase === 'won' ? 100 : i === v.index ? v.progress * 100 : 0}%` }} /></i>)}
           </div>
@@ -124,7 +124,7 @@ export function Play({ level, onQuit, onHome, onNext, onReplay }: { level: Level
         <span className="mirror" />
       </div>
       <div className="hud-bottom">
-        <Btn className={`round boost ${v.hinting ? 'on' : ''}`} label={`Hint, ${save.hints} left`} disabled={!save.hints || v.hinting || v.phase !== 'play'} onClick={() => { if (run.hint()) update((s) => ({ ...s, hints: s.hints - 1 })); }}><Art n="ui_bulb" w={92} /><i className="count">{save.hints}</i></Btn>
+        {run.opts.helper === false && <Btn className={`round boost ${v.hinting ? 'on' : ''}`} label={`Hint, ${save.hints} left`} disabled={!save.hints || v.hinting || v.phase !== 'play'} onClick={() => { if (run.hint()) update((s) => ({ ...s, hints: s.hints - 1 })); }}><Art n="ui_bulb" w={92} /><i className="count">{save.hints}</i></Btn>}
         {run.opts.timed && <Btn className={`round boost ${v.frozen ? 'on' : ''}`} label={`Freeze the clock for ${FREEZE_SECONDS} seconds, ${save.freezes} left`} disabled={!save.freezes || v.frozen > 0 || v.phase !== 'play'} onClick={() => { if (run.freeze()) { update((s) => ({ ...s, freezes: s.freezes - 1 })); playSfx('ding'); } }}><Art n="ui_freeze" w={92} /><i className="count">{save.freezes}</i></Btn>}
       </div>
 
@@ -161,7 +161,7 @@ export function Play({ level, onQuit, onHome, onNext, onReplay }: { level: Level
           <h2>Delicious!</h2>
           <div className="plate-card">
             <Stars n={v.stars} size={150} pop />
-            <Art n={level.dish} w={level.dish === 'dish_smoothie' ? 330 : level.dish === 'dish_bento' ? 600 : 460} className="float" />
+            <Art n={level.dish} w={dishW(level.dish, 450)} className="float" />
             <strong>{level.name}</strong>
             <span className="coins"><Art n="ui_coin" w={72} /> +{LEVEL_COINS}</span>
           </div>

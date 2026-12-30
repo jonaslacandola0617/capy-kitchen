@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { buy, claimGift, getSave, GIFTS, giftReady, growHearts, heartWait, MAX_HEARTS, OFFERS, update, useSave, type Gift, type Settings } from '../game/save';
 import type { Level } from '../game/levels';
 import { playSfx } from '../game/sfx';
-import { Art, Btn, CloseBtn, Dialog, Stars } from './kit';
+import { Art, Btn, CloseBtn, Dialog, dishW, Stars } from './kit';
 
 export type Popup = 'settings' | 'shop' | 'daily' | null;
 
@@ -37,7 +37,8 @@ const TOGGLES: { k: keyof Settings; t: string; d: string }[] = [
   { k: 'sfx', t: 'Kitchen sounds', d: 'Chop, sizzle, pop' },
   { k: 'vibrate', t: 'Vibration', d: 'A small buzz on mistakes' },
   { k: 'voice', t: 'Read aloud', d: 'Says what each scene is about' },
-  { k: 'timer', t: 'Timer', d: 'Off: cook as slowly as you like, with free hints' },
+  { k: 'helper', t: 'Helping hand', d: 'Shows every step in every recipe' },
+  { k: 'timer', t: 'Timer', d: 'Off: cook as slowly as you like' },
 ];
 export function SettingsPopup({ onClose }: { onClose: () => void }) {
   const { settings } = useSave();
@@ -65,7 +66,7 @@ export function ShopPopup({ onClose }: { onClose: () => void }) {
       <CloseBtn onClick={onClose} />
       <h2>Little Shop</h2>
       <p className="purse"><Art n="ui_coin" w={56} /> {s.coins} coins</p>
-      {OFFERS.map((o) => {
+      {OFFERS.filter((o) => !o.give.hints || !s.settings.helper).map((o) => {
         const id = o.id as keyof typeof icon;
         return (
           <div className="offer" key={o.id}>
@@ -83,7 +84,6 @@ export function ShopPopup({ onClose }: { onClose: () => void }) {
 const GiftArt = ({ g, w }: { g: Gift; w: number }) => (
   <span className="gift-art">
     {g.coins && <span><Art n="ui_coin" w={w} />{g.coins}</span>}
-    {g.hints && <span><Art n="ui_bulb" w={w} />{g.hints}</span>}
     {g.freezes && <span><Art n="ui_freeze" w={w} />{g.freezes}</span>}
   </span>
 );
@@ -118,7 +118,7 @@ export function RecipePopup({ level, onClose, onStart, onShop }: { level: Level;
       <CloseBtn onClick={onClose} />
       <div className="clip-in">
         <Stars n={s.stars[level.id] ?? 0} size={104} />
-        <Art n={level.dish} w={level.dish === 'dish_smoothie' ? 262 : level.dish === 'dish_bento' ? 500 : 366} className="float" />
+        <Art n={level.dish} w={dishW(level.dish, 366)} className="float" />
         <h2>{level.name}</h2>
         <p>{level.blurb}</p>
         {ok

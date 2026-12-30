@@ -244,6 +244,18 @@ export const ART = {
   dish_steak: [520, 520],
   dish_curry: [520, 520],
   dish_bento: [900, 660],
+  dish_bananatoast: [520, 520],
+  dish_avotoast: [520, 520],
+  dish_fruit: [520, 520],
+  dish_chowder: [520, 520],
+  dish_onigiri: [520, 520],
+  dish_capycakes: [520, 520],
+  dish_breakfast: [520, 520],
+  dish_noodles: [520, 520],
+  dish_salmonbowl: [520, 520],
+  dish_greens: [520, 520],
+  dish_steakbowl: [520, 520],
+  dish_picnic: [900, 660],
   capy_happy: [670, 900],
   capy_blink: [670, 900],
   capy_munch: [670, 900],
@@ -252,4 +264,4 @@ export const ART = {
 } as const satisfies Record<string, readonly [number, number]>;
 export type ArtName = keyof typeof ART;
 /** Changes with the pictures, so phones never show old ones from their cache. */
-export const ART_VERSION = 'efe6a497';
+export const ART_VERSION = 'e593aff1';

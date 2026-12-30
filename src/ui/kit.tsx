@@ -6,6 +6,9 @@ import { playSfx } from '../game/sfx';
 /** Lengths in play-area pixels (1080 wide), so menus scale exactly like the canvas. */
 export const u = (n: number) => `calc(var(--u) * ${n})`;
 
+/** Glasses are tall and lunchboxes wide: give every finished dish about the same visual weight. */
+export const dishW = (n: ArtName, w: number) => { const k = ART[n][0] / ART[n][1]; return Math.round(w * (k < 0.85 ? 0.72 : k > 1.2 ? 1.33 : 1)); };
+
 export function Art({ n, w, className, style, alt = '' }: { n: ArtName; w: number; className?: string; style?: CSSProperties; alt?: string }) {
   return <img src={artUrl(n)} alt={alt} draggable={false} className={className} style={{ width: u(w), height: u((w * ART[n][1]) / ART[n][0]), ...style }} />;
 }

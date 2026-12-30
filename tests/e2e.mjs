@@ -11,7 +11,7 @@ import os from 'node:os';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const PORT = 4179, URL_ = `http://localhost:${PORT}/?e2e=3`;
 const ids = process.argv.slice(2).map(Number);
-const levels = ids.length ? ids : Array.from({ length: 12 }, (_, i) => i + 1);
+const levels = ids.length ? ids : Array.from({ length: 24 }, (_, i) => i + 1);
 const SIZES = [[390, 844], [375, 667], [1280, 800], [820, 1180]];
 
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: ['ignore', 'ignore', 'inherit'] });

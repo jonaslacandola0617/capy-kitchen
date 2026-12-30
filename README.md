@@ -1,6 +1,6 @@
 # Capy Kitchen
 
-A cozy, hands-on cooking game for phones and desktop. Pick vegetables, wash them, chop, fry, blend, roll and plate twelve dishes for Chef Capybara.
+A cozy, hands-on cooking game for phones and desktop. Pick vegetables, wash them, chop, fry, blend, roll and plate 24 dishes for Chef Capybara.
 
 ```bash
 npm install
@@ -20,8 +20,9 @@ npm run dev
 
 ## How it is put together
 
-- `src/game/engine/scene.ts`: a table is a list of props and a graph of tasks: `drag`, `use` (pour, shake, stir), `scoop`, `dip`, `cut`, `tap`, `swipe`, `wait`. Each task knows the gesture that completes it; the glove, the hint booster and both test bots use that.
-- `src/game/scenes.ts`: the kitchen tables (garden, sink and board, toaster, pan, pot, salad bowl, blender, bamboo mat, plating, serving).
+- `src/game/engine/scene.ts`: a table is a list of props and a graph of tasks: `drag`, `use` (pour, shake, stir), `scoop`, `dip`, `cut`, `tap`, `swipe`, `wait`. Each task knows the gesture that completes it; the helping hand and both test bots use that. `stage()` keeps props off the table until their turn and clears them away afterwards.
+- `src/game/scenes.ts`: the kitchen tables (garden, sink and board, toaster, pan, pot, salad bowl, blender, bamboo mat, plating, serving). Every table shows one ingredient at a time; a test checks that.
+- The helping hand (the white glove) shows the next move in every recipe. It can be switched off in Settings; the light-bulb hints only appear then.
 - Rules: a wrong ingredient, or using something before its turn, is a mistake. More than 3 mistakes cost one star, more than 7 cost two; finishing with under 12% of the time left costs one more. Being early while something is still cooking is never a mistake.
 - `src/game/levels.ts`: the menu. A level is a name, a time and a list of tables.
 - `src/game/dishes.json`: where each ingredient sits on the plate. The game and the finished dish pictures both read it.
@@ -32,8 +33,8 @@ npm run dev
 ### Add a level
 
 ```ts
-{ id: 13, name: 'Banana Toast', blurb: 'Sweet and quick.', dish: 'dish_banana', time: 300,
-  scenes: [prep('banana'), toaster(), assemble('banana'), serve('banana')] }
+{ id: 25, name: 'Berry Toast', blurb: 'Sweet and quick.', dish: 'dish_berrytoast', time: 300,
+  scenes: [prep('strawberry'), toaster(), assemble('berrytoast'), serve('berrytoast')] }
 ```
 
-Add `banana` to `dishes.json`, run `npm run art`, and `npm test` tells you whether it can be finished.
+Add `berrytoast` to `dishes.json` (`s` is the order in which the ingredients come to the table), run `npm run art`, and `npm test` tells you whether it can be finished.
