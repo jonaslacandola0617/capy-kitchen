@@ -13,6 +13,8 @@ class CozyAudioEngine {
   private muted = false;
   private musicOn = true;
   private voiceOn = false;
+  private sfxOn = true;
+  private get quiet() { return this.muted || !this.sfxOn; }
   private speechQueueId = 0;
   private lastStageSpeechKey = '';
   private lastSpeechTime = 0;
@@ -67,6 +69,7 @@ class CozyAudioEngine {
   public stopAllLoops() {
     this.stopWaterLoop();
     this.stopSizzleLoop();
+    this.stopBlender();
     this.cancelSpeech();
   }
 
@@ -96,33 +99,81 @@ class CozyAudioEngine {
     }
   }
 
+  /** Sixteen-bar music box: bass, a slow broken chord and a wandering tune, all very quiet. */
   public startMusic() {
     if (this.musicTimer !== null || this.muted || !this.musicOn) return;
     if (typeof window === 'undefined') return;
+    const chords = [
+      [174.61, 220.0, 261.63], [146.83, 220.0, 293.66], [116.54, 233.08, 293.66], [130.81, 196.0, 261.63],
+    ];
     this.musicTimer = window.setInterval(() => {
-      if (this.muted || !this.musicOn) return;
       const ctx = this.ctx;
-      if (!ctx || ctx.state !== 'running') return;
-      const freq = this.melody[this.noteStep % this.melody.length];
-      this.noteStep += 1;
-      if (freq <= 0) return;
+      if (this.muted || !this.musicOn || !ctx || ctx.state !== 'running') return;
+      const step = this.noteStep++;
+      const chord = chords[Math.floor(step / 8) % chords.length];
+      const at = ctx.currentTime + 0.02;
+      if (step % 8 === 0) this.bell(chord[0], at, 2.6, 0.03, 'triangle');
+      if (step % 2 === 0) this.bell(chord[1 + ((step / 2) % 2)], at, 1.5, 0.011, 'sine');
+      const freq = this.melody[step % this.melody.length];
+      const rest = Math.floor(step / 32) % 4 === 3;
+      if (freq > 0 && !rest) {
+        this.bell(freq * 2, at, 1.3, 0.017, 'sine');
+        this.bell(freq * 4, at, 0.5, 0.004, 'sine');
+      }
+    }, 420);
+  }
 
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now);
+  private bell(freq: number, at: number, dur: number, vol: number, type: OscillatorType) {
+    const ctx = this.ctx!;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.linearRampToValueAtTime(vol, at + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(at);
+    osc.stop(at + dur + 0.05);
+  }
 
-      // Whisper-soft warm music-box bed so tactile ASMR SFX shine in front
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.018, now + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
+  public setSfxOn(on: boolean) {
+    this.sfxOn = on;
+    if (!on) this.stopAllLoops();
+  }
 
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 1.2);
-    }, 560);
+  /** Called when the tab is hidden or shown again. */
+  public setActive(active: boolean) {
+    if (!this.ctx) return;
+    if (active) this.ctx.resume().catch(() => {});
+    else this.ctx.suspend().catch(() => {});
+  }
+
+  private blendNodes: { osc: OscillatorNode; gain: GainNode } | null = null;
+  public startBlender() {
+    if (this.quiet || this.blendNodes) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const osc = ctx.createOscillator(), gain = ctx.createGain(), lp = ctx.createBiquadFilter();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(70, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(148, ctx.currentTime + 0.5);
+    lp.type = 'lowpass';
+    lp.frequency.value = 620;
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.05, ctx.currentTime + 0.2);
+    osc.connect(lp).connect(gain).connect(ctx.destination);
+    osc.start();
+    this.blendNodes = { osc, gain };
+  }
+  public stopBlender() {
+    const n = this.blendNodes;
+    this.blendNodes = null;
+    if (!n || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    n.osc.frequency.exponentialRampToValueAtTime(50, t + 0.35);
+    n.gain.gain.setTargetAtTime(0.0001, t, 0.1);
+    n.osc.stop(t + 0.5);
   }
 
   public stopMusic() {
@@ -140,7 +191,7 @@ class CozyAudioEngine {
     volume: number,
     delay = 0
   ) {
-    if (this.muted) return;
+    if (this.quiet) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
     const start = ctx.currentTime + delay;
@@ -161,7 +212,7 @@ class CozyAudioEngine {
   }
 
   private softNoise(duration: number, filterFreq: number, volume: number, q = 1.5) {
-    if (this.muted) return;
+    if (this.quiet) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
     const bufferSize = Math.max(1, Math.floor(ctx.sampleRate * duration));
@@ -193,7 +244,7 @@ class CozyAudioEngine {
 
   // Adorable soft capybara voice chirp (subtle non-verbal cue)
   public capyChirp(mood: 'happy' | 'curious' | 'gentle' = 'happy') {
-    if (this.muted) return;
+    if (this.quiet) return;
     const jitter = 0.94 + Math.random() * 0.12;
     if (mood === 'happy') {
       this.tone(440 * jitter, 620 * jitter, 0.09, 'sine', 0.048, 0);
@@ -240,7 +291,7 @@ class CozyAudioEngine {
   }
 
   public startWaterLoop() {
-    if (this.muted || this.waterLoopSource) return;
+    if (this.quiet || this.waterLoopSource) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
     const sampleRate = ctx.sampleRate;
@@ -300,7 +351,7 @@ class CozyAudioEngine {
   }
 
   public playScrubSwish(speed = 1) {
-    if (this.muted) return;
+    if (this.quiet) return;
     const now = performance.now();
     if (now - this.lastScrubTime < 90) return;
     this.lastScrubTime = now;
@@ -310,7 +361,7 @@ class CozyAudioEngine {
   }
 
   public playPeelScrape() {
-    if (this.muted) return;
+    if (this.quiet) return;
     const now = performance.now();
     if (now - this.lastPeelTime < 105) return;
     this.lastPeelTime = now;
@@ -348,7 +399,7 @@ class CozyAudioEngine {
 
   // Soft creamy squeeze sound for plate sauce drizzle
   public playSauceSqueeze() {
-    if (this.muted) return;
+    if (this.quiet) return;
     const now = performance.now();
     if (now - this.lastSqueezeTime < 120) return;
     this.lastSqueezeTime = now;
@@ -357,7 +408,7 @@ class CozyAudioEngine {
   }
 
   public startSizzleLoop(intensity = 0.65) {
-    if (this.muted) return;
+    if (this.quiet) return;
     if (this.sizzleLoopSource && this.sizzleLoopGain && this.ctx) {
       this.updateSizzleIntensity(intensity);
       return;
@@ -427,13 +478,13 @@ class CozyAudioEngine {
   }
 
   public playPanClink() {
-    if (this.muted) return;
+    if (this.quiet) return;
     this.tone(440, 290, 0.12, 'triangle', 0.11, 0);
     this.tone(920, 760, 0.2, 'sine', 0.06, 0.01);
   }
 
   public playOilGlug() {
-    if (this.muted) return;
+    if (this.quiet) return;
     const now = performance.now();
     if (now - this.lastOilTime < 145) return;
     this.lastOilTime = now;
@@ -442,7 +493,7 @@ class CozyAudioEngine {
   }
 
   public playShakeSeasoning() {
-    if (this.muted) return;
+    if (this.quiet) return;
     const now = performance.now();
     if (now - this.lastShakeTime < 95) return;
     this.lastShakeTime = now;
@@ -451,7 +502,7 @@ class CozyAudioEngine {
   }
 
   public playWhiskSwoosh(speed = 1) {
-    if (this.muted) return;
+    if (this.quiet) return;
     const now = performance.now();
     if (now - this.lastWhiskTime < 105) return;
     this.lastWhiskTime = now;
@@ -462,7 +513,7 @@ class CozyAudioEngine {
 
   // Crisp toaster / pan ready DING!
   public playReadyChime() {
-    if (this.muted) return;
+    if (this.quiet) return;
     this.tone(1174.66, 1174.66, 0.52, 'sine', 0.095, 0);
     this.tone(2349.32, 2349.32, 0.34, 'sine', 0.045, 0.01);
     this.tone(1567.98, 1567.98, 0.45, 'triangle', 0.05, 0.08);
