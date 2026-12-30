@@ -8,7 +8,7 @@
 }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 html, body, #root { height: 100%; overflow: hidden; overscroll-behavior: none; }
-body { background: #dfa05e var(--bg_wood) center / 720px; color: var(--ink); font-family: Nunito, system-ui, sans-serif; font-weight: 700; font-size: calc(var(--u) * 42); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+body { background: #dfa05e var(--bg_wood) center / 720px; color: var(--ink); font-family: Nunito, system-ui, sans-serif; font-weight: 700; font-size: calc(var(--u) * 42); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 h1, h2, strong, .btn, .time, .num { font-family: Fredoka, Nunito, system-ui, sans-serif; font-weight: 600; }
 h1, h2, p { text-align: center; }
 h2 { font-size: calc(var(--u) * 78); line-height: 1.1; }
@@ -93,6 +93,9 @@ h1 span { color: var(--coral-d); }
 .book-nav .tall { height: calc(var(--u) * 180); }
 
 /* play */
+/* Wide enough for the widest table; the scenes zoom in on what is used (see fitView). */
+.stage.cooking { width: min(100vw, 100dvh * 0.84); }
+@media (min-aspect-ratio: 84/100) { .stage.cooking { overflow: visible; } }
 .table { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .table:active { cursor: grabbing; }
 .hud-top { position: absolute; top: calc(var(--u) * 30 + var(--top)); left: calc(var(--u) * 34); right: calc(var(--u) * 34); display: flex; align-items: flex-start; justify-content: space-between; pointer-events: none; }
@@ -107,6 +110,20 @@ h1 span { color: var(--coral-d); }
 .bar i { flex: 1; height: calc(var(--u) * 22); border-radius: calc(var(--u) * 12); background: #8d6a5c; overflow: hidden; }
 .bar b { display: block; height: 100%; background: #9be86b; border-radius: inherit; transition: width .3s; }
 .hud-bottom { position: absolute; left: calc(var(--u) * 34); bottom: calc(var(--u) * 34 + var(--bot)); display: flex; gap: calc(var(--u) * 24); pointer-events: none; }
+/* Tablets: the boosters move out of the corner where the food is. */
+@media (min-aspect-ratio: 57/100) {
+  .hud-bottom { left: auto; bottom: auto; right: calc(var(--u) * 34); top: calc(var(--u) * 30 + var(--top)); }
+}
+/* Wide screens: the buttons stand beside the table. */
+@media (min-aspect-ratio: 5/4) {
+  .cooking { --side: calc((100vw - min(100vw, 100dvh * 0.84)) / 2); }
+  .cooking .hud-top, .cooking .hud-bottom { --u: calc(var(--w) / 780); }
+  .hud-top { left: auto; right: calc(100% + var(--u) * 10); width: calc(var(--side) - var(--u) * 10); flex-direction: column; align-items: center; justify-content: flex-start; gap: calc(var(--u) * 40); }
+  .hud-top .bar { width: min(calc(var(--side) - var(--u) * 70), calc(var(--u) * 500)); }
+  .hud-top .time { font-size: calc(var(--u) * 52); padding-right: calc(var(--u) * 24); }
+  .hud-top .mirror { display: none; }
+  .hud-bottom { right: auto; left: calc(100% + var(--u) * 10); width: calc(var(--side) - var(--u) * 10); flex-direction: column; align-items: center; }
+}
 .count { position: absolute; right: calc(var(--u) * -16); bottom: calc(var(--u) * -14); min-width: calc(var(--u) * 56); height: calc(var(--u) * 56); padding: 0 calc(var(--u) * 10); display: grid; place-items: center; font-style: normal; font-size: calc(var(--u) * 36); line-height: 1; background: var(--coral); color: #fff; border: calc(var(--u) * 6) solid var(--ink); border-radius: calc(var(--u) * 28); }
 .boost.on { --b: #fff3b8; filter: none; opacity: 1; animation: pulse 1.1s infinite; }
 .wait { background: var(--paper); border: calc(var(--u) * 7) solid var(--ink); border-radius: calc(var(--u) * 50); padding: calc(var(--u) * 24) calc(var(--u) * 50); }

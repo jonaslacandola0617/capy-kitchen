@@ -35,8 +35,8 @@ export function TopBar({ open }: { open: (p: Popup) => void }) {
 const TOGGLES: { k: keyof Settings; t: string; d: string }[] = [
   { k: 'music', t: 'Music', d: 'A sleepy music box' },
   { k: 'sfx', t: 'Kitchen sounds', d: 'Chop, sizzle, pop' },
+  { k: 'talk', t: 'Talking', d: 'Names the food and what you do' },
   { k: 'vibrate', t: 'Vibration', d: 'A small buzz on mistakes' },
-  { k: 'voice', t: 'Read aloud', d: 'Says what each scene is about' },
   { k: 'helper', t: 'Helping hand', d: 'Shows every step in every recipe' },
   { k: 'timer', t: 'Timer', d: 'Off: cook as slowly as you like' },
 ];

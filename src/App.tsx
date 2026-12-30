@@ -23,14 +23,15 @@ export default function App() {
   useEffect(() => {
     void Promise.all([loadArt([...SPRITE_NAMES, 'bg_kitchen', 'bg_wood'], (k) => setLoad(Math.min(0.99, k))), document.fonts?.ready]).then(() => setLoad(1));
   }, []);
-  useEffect(() => { audio.setMusicOn(settings.music); audio.setSfxOn(settings.sfx); audio.setVoiceOn(settings.voice); }, [settings.music, settings.sfx, settings.voice]);
+  useEffect(() => { audio.setMusicOn(settings.music); audio.setSfxOn(settings.sfx); audio.setVoiceOn(settings.talk); }, [settings.music, settings.sfx, settings.talk]);
   useEffect(() => {
     // Browsers only allow sound after the first touch.
     const go = () => audio.unlock();
     const vis = () => audio.setActive(!document.hidden);
-    window.addEventListener('pointerdown', go);
+    // Safari does not count pressing down as a touch, only letting go.
+    for (const n of ['pointerdown', 'pointerup']) window.addEventListener(n, go);
     document.addEventListener('visibilitychange', vis);
-    return () => { window.removeEventListener('pointerdown', go); document.removeEventListener('visibilitychange', vis); };
+    return () => { for (const n of ['pointerdown', 'pointerup']) window.removeEventListener(n, go); document.removeEventListener('visibilitychange', vis); };
   }, []);
 
   const start = useCallback((level: Level) => { setRecipe(null); setPopup(null); setScreen((s) => ({ at: 'play', level, run: s.at === 'play' ? s.run + 1 : 1 })); }, []);
@@ -47,7 +48,7 @@ export default function App() {
     );
   }
   return (
-    <div className="stage">
+    <div className={`stage ${screen.at === 'play' ? 'cooking' : ''}`}>
       {screen.at === 'home' && <Home onCook={setRecipe} onBook={() => toBook()} open={setPopup} />}
       {screen.at === 'book' && <Book page={page} setPage={setPage} onPick={setRecipe} onHome={() => setScreen({ at: 'home' })} open={setPopup} />}
       {screen.at === 'play' && (

@@ -27,6 +27,7 @@ npm run dev
 - `src/game/levels.ts`: the menu. A level is a name, a time and a list of tables.
 - `src/game/dishes.json`: where each ingredient sits on the plate. The game and the finished dish pictures both read it.
 - `src/game/run.ts`: one attempt at a level: clock, stars, hints. `src/game/save.ts`: progress, hearts, shop, gifts.
+- `src/game/voice.ts`: the voice. It names whatever is touched and says what the player is doing ("I'm washing the tomato!"), one line at a time. `say` on a task is the sentence spoken when it starts. The lines are recordings in `public/voice`; a new ingredient needs its own name, `wash_` and `cut_` clips there, and `npm test` lists what is missing. "Talking" in Settings switches it off.
 - `src/ui`: menus and the on-screen controls.
 - `art/legacy`: the artwork of the first version. Not used and not shipped.
 

@@ -1,10 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { ART } from '../src/game/artManifest';
+import { fitView } from '../src/game/engine/render';
 import { Scene } from '../src/game/engine/scene';
 import { LEVELS } from '../src/game/levels';
 import { Run, starsFor } from '../src/game/run';
 import { DISHES } from '../src/game/scenes';
 import { playScene } from './bot';
+
+describe('fitView', () => {
+  it('shows the whole table on phones and zooms in on tablets', () => {
+    expect(fitView(390, 844, [178, 1480], 60).k).toBeCloseTo(390 / 1080);
+    for (const [w, h, hud] of [[820, 1180, 90], [810, 1010, 80], [768, 954, 80], [630, 750, 0]]) {
+      const v = fitView(w, h, [178, 1480], hud);
+      expect(v.k).toBeGreaterThan(Math.min(w / 1080, h / 1920) * 1.15);
+      expect(v.k * 1080).toBeLessThanOrEqual(w + 0.01);
+      expect(v.oy + 178 * v.k).toBeGreaterThanOrEqual(hud - 0.01);
+      expect(v.oy + 1480 * v.k).toBeLessThanOrEqual(h);
+    }
+  });
+});
 
 describe.each(LEVELS)('level $name', (level) => {
   it.each(level.scenes.map((s, i) => [i + 1, s.name, s] as const))('scene %i (%s) can be finished by following the glove', (_i, _n, def) => {
@@ -69,6 +83,50 @@ describe.each(LEVELS)('level $name', (level) => {
         expect(p.y, `${def.name}/${p.id} y`).toBeLessThan(p.x < 340 ? 1700 : 1840);
       }
     }
+  });
+
+  it('is easy to touch for small fingers on a tablet', () => {
+    for (const def of level.scenes) {
+      const s = new Scene(), [top, bottom] = def.box;
+      def.build(s);
+      const k = fitView(810, 1010, def.box, 90).k;
+      let last = '', dead = 0;
+      for (const dt of playScene(s)) {
+        s.update(dt);
+        const n = s.held ? null : s.next(), g = n && s.gesture();
+        if (!n || !g || n.id === last) continue;
+        const p = s.get(n.item ?? n.on!), at = g.pts[0], what = `${def.name}/${n.id}`;
+        if (s.pick(at)?.p !== p) { expect(dead += dt, `${what} answers at once`).toBeLessThan(0.3); continue; }
+        last = n.id;
+        dead = 0;
+        for (const q of g.pts) { expect(q.y, `${what} in view`).toBeGreaterThan(top); expect(q.y, `${what} in view`).toBeLessThan(bottom); }
+        if (p.hidden) continue;
+        // Long thin things (a fork, a strip of carrot) may be narrow, but never tiny. About 1.2 cm on an iPad.
+        expect(Math.sqrt(p.w * s.height(p)) * k, `${what} size`).toBeGreaterThan(62);
+        // A finger that lands about 1 cm off still gets something that is needed now.
+        for (let a = 0; a < 8; a++) {
+          const hit = s.pick({ x: at.x + Math.cos((a * Math.PI) / 4) * 80, y: at.y + Math.sin((a * Math.PI) / 4) * 80 });
+          const useful = hit && (hit.t || s.tasks.some((q) => q.item === hit.p.id && s.available(q)));
+          expect(useful, `${what} touched ${a * 45} degrees beside it`).toBeTruthy();
+        }
+      }
+    }
+  });
+
+  it('gives a finger that comes down beside something, or too early, what it needs', () => {
+    const s = new Scene();
+    level.scenes[0].build(s);
+    for (let i = 0; i < 300 && !s.gesture(); i++) s.update(1 / 60);
+    const n = s.next()!, at = s.gesture()!.pts[0];
+    if (!n.item) return;
+    s.down({ x: 1070, y: 20 });
+    s.update(1 / 60);
+    expect(s.held).toBeNull();
+    s.move(at);
+    s.update(1 / 60);
+    expect(s.held?.prop.id).toBe(n.item);
+    s.up();
+    expect(s.mistakes).toBe(0);
   });
 
   it('leaves comfortable time on the clock', () => {

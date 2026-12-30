@@ -12,7 +12,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const PORT = 4179, URL_ = `http://localhost:${PORT}/?e2e=3`;
 const ids = process.argv.slice(2).map(Number);
 const levels = ids.length ? ids : Array.from({ length: 24 }, (_, i) => i + 1);
-const SIZES = [[390, 844], [375, 667], [1280, 800], [820, 1180]];
+const SIZES = [[390, 844], [375, 667], [1280, 800], [820, 1180], [810, 1010], [1180, 750]];
 
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: ['ignore', 'ignore', 'inherit'] });
 const stop = () => server.kill();
@@ -36,8 +36,8 @@ async function play(id, [width, height]) {
   await page.waitForFunction(() => window.__capy?.phase === 'play', null, { timeout: 30000 });
   const state = () => page.evaluate(() => {
     const r = window.__capy, s = r.scene, g = r.phase === 'play' ? s.gesture() : null;
-    const box = document.querySelector('canvas').getBoundingClientRect(), k = Math.min(box.width / 1080, box.height / 1920);
-    const px = (p) => ({ x: box.x + (box.width - 1080 * k) / 2 + p.x * k, y: box.y + (box.height - 1920 * k) / 2 + p.y * k });
+    const box = document.querySelector('canvas').getBoundingClientRect(), { k, ox, oy } = window.__view;
+    const px = (p) => ({ x: box.x + ox + p.x * k, y: box.y + oy + p.y * k });
     return { phase: r.phase, index: r.index, mistakes: r.mistakes, held: !!s.held, next: s.next()?.id, g: g && { ...g, pts: g.pts.map(px), r: (g.r ?? 0) * k } };
   });
   const m = page.mouse, nap = (ms) => page.waitForTimeout(ms);

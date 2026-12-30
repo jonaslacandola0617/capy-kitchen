@@ -3,7 +3,9 @@ import { LEVELS } from './levels';
 
 export const MAX_HEARTS = 5, HEART_MS = 15 * 60_000, LEVEL_COINS = 20;
 export type Booster = 'hints' | 'freezes';
-export interface Settings { music: boolean; sfx: boolean; voice: boolean; vibrate: boolean; timer: boolean;
+export interface Settings { music: boolean; sfx: boolean; vibrate: boolean; timer: boolean;
+  /** The recorded voice. Older saves have a `voice` key for the robot voice it replaced; that one is ignored. */
+  talk: boolean;
   /** The glove shows every move, in every recipe. */
   helper: boolean }
 export interface Save {
@@ -14,7 +16,7 @@ export interface Save {
   daily: { last: string; day: number };
   settings: Settings;
 }
-export const fresh = (): Save => ({ v: 1, stars: {}, coins: 60, hearts: MAX_HEARTS, heartAt: 0, hints: 3, freezes: 3, daily: { last: '', day: 0 }, settings: { music: true, sfx: true, voice: false, vibrate: true, timer: true, helper: true } });
+export const fresh = (): Save => ({ v: 1, stars: {}, coins: 60, hearts: MAX_HEARTS, heartAt: 0, hints: 3, freezes: 3, daily: { last: '', day: 0 }, settings: { music: true, sfx: true, talk: true, vibrate: true, timer: true, helper: true } });
 
 /* Pure rules, all unit tested. */
 export const unlocked = (s: Save, id: number) => id === 1 || !!s.stars[id - 1] || !!s.stars[id];
