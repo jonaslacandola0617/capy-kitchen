@@ -10,10 +10,14 @@ export const PLAY_W = 1080, PLAY_H = 1920, BG_H = 2400;
 const INK = '#4b1d1b', CREAM = '#fff6e0';
 export interface View { w: number; h: number; k: number; ox: number; oy: number }
 
-/** Fit the 1080 x 1920 table; extra height goes above and below it. */
-export function fitView(w: number, h: number): View {
-  const k = Math.min(w / PLAY_W, h / PLAY_H);
-  return { w, h, k, ox: (w - PLAY_W * k) / 2, oy: (h - PLAY_H * k) / 2 };
+/**
+ * Tall phones show the whole 1080 x 1920 table. On anything wider (tablets, computers) only the part that is used,
+ * from `top` to `bottom`, has to fit under the buttons (`hud` pixels), so everything on it is much bigger.
+ */
+export function fitView(w: number, h: number, [top, bottom]: readonly [number, number] = [0, PLAY_H], hud = 0): View {
+  const edge = 10, k = Math.max(Math.min(w / PLAY_W, h / PLAY_H), Math.min(w / PLAY_W, (h - hud - edge) / (bottom - top)));
+  const oy = Math.min(Math.max((h - PLAY_H * k) / 2, hud - top * k), h - edge - bottom * k);
+  return { w, h, k, ox: (w - PLAY_W * k) / 2, oy };
 }
 type C = CanvasRenderingContext2D;
 
@@ -54,6 +58,12 @@ function drawProp(c: C, s: Scene, p: Prop) {
       c.save(); c.beginPath(); c.rect(-p.w, -h, x + p.w, h * 2); c.clip(); drawArt(c, p.cut.art, p.w); c.restore();
       c.save(); c.beginPath(); c.rect(x, -h, p.w * 2, h * 2); c.clip(); drawArt(c, p.art, p.w); c.restore();
     } else drawArt(c, p.art, p.w);
+    // A table or cloth as wide as the play area carries on past its sides on wide screens (mirrored, without the rough edge of the picture).
+    if (p.flat && p.w >= PLAY_W) for (const side of [-1, 1]) {
+      c.save(); c.translate(side * (p.w - 16), 0); c.scale(-1, 1);
+      c.beginPath(); c.rect(side > 0 ? -p.w : 8 - p.w / 2, -h, p.w * 1.5 - 8, h * 2); c.clip();
+      drawArt(c, p.art, p.w); c.restore();
+    }
     const a = c.globalAlpha;
     if (p.mix && p.mix.p > 0.01) { c.globalAlpha = a * p.mix.p; drawArt(c, p.mix.art, p.w); }
     if (p.dirt > 0.01) { const d = getVariant(p.art, 'dirt'); if (d) { c.globalAlpha = a * p.dirt; drawArt(c, p.art, p.w, d); } }

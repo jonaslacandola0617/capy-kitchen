@@ -18,7 +18,7 @@ const E2E = Math.min(8, Number(new URLSearchParams(location.search).get('e2e')) 
 
 export function Play({ level, onQuit, onHome, onNext, onReplay }: { level: Level; onQuit: () => void; onHome: () => void; onNext: () => void; onReplay: () => void }) {
   const save = useSave();
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null), hud = useRef<HTMLDivElement>(null);
   // Changing the timer or helper setting mid-level applies from the next level.
   const run = useMemo(() => new Run(level, { timed: getSave().settings.timer, helper: getSave().settings.helper, startAt: import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('scene') ?? 0) || 0 : 0 }), [level]);
   const v = useSyncExternalStore(run.subscribe, run.getView);
@@ -50,13 +50,17 @@ export function Play({ level, onQuit, onHome, onNext, onReplay }: { level: Level
   useEffect(() => {
     const cv = canvas.current!;
     const c = cv.getContext('2d', { alpha: false })!;
-    let view: View = fitView(1, 1), dpr = 1, raf = 0, last = performance.now();
+    let view: View = fitView(1, 1), dpr = 1, raf = 0, last = performance.now(), shown = -1;
     const size = () => {
       const r = cv.getBoundingClientRect();
       dpr = Math.min(2, window.devicePixelRatio || 1);
       cv.width = Math.round(r.width * dpr);
       cv.height = Math.round(r.height * dpr);
-      view = fitView(r.width, r.height);
+      // The buttons sit above the table on tablets and beside it on wide screens.
+      const b = hud.current!.getBoundingClientRect(), above = b.right > r.left + 1 && b.left < r.right - 1;
+      shown = run.index;
+      view = fitView(r.width, r.height, run.level.scenes[shown].box, above ? b.bottom - r.top : 0);
+      if (import.meta.env.DEV || E2E) (window as unknown as { __view?: unknown }).__view = view;
     };
     size();
     const ro = new ResizeObserver(size);
@@ -65,6 +69,7 @@ export function Play({ level, onQuit, onHome, onNext, onReplay }: { level: Level
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
       for (let i = 0; i < (E2E || 1); i++) run.update(dt);
+      if (run.index !== shown) size();
       render(c, run, view, dpr);
       raf = requestAnimationFrame(loop);
     };
@@ -73,7 +78,9 @@ export function Play({ level, onQuit, onHome, onNext, onReplay }: { level: Level
     let active: number | null = null;
     const at = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left - view.ox) / view.k, y: (e.clientY - r.top - view.oy) / view.k }; };
     const down = (e: PointerEvent) => {
-      if (active !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      // A resting palm or a second finger only counts while it is really holding something.
+      if (active !== null && run.scene.busy) return;
       active = e.pointerId;
       try { cv.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
       run.touch();
@@ -85,9 +92,13 @@ export function Play({ level, onQuit, onHome, onNext, onReplay }: { level: Level
     cv.addEventListener('pointermove', move);
     cv.addEventListener('pointerup', up);
     cv.addEventListener('pointercancel', up);
+    cv.addEventListener('lostpointercapture', up);
+    // Safari: no magnifier, text selection or double-tap zoom when small fingers press for long.
+    const still = (e: TouchEvent) => e.preventDefault();
+    cv.addEventListener('touchstart', still, { passive: false });
     const hide = () => { if (document.hidden) { run.scene.up(); active = null; if (run.phase === 'play') setPaused(true); } last = performance.now(); };
     document.addEventListener('visibilitychange', hide);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('visibilitychange', hide); cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move); cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up); };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('visibilitychange', hide); cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move); cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up); cv.removeEventListener('lostpointercapture', up); cv.removeEventListener('touchstart', still); };
   }, [run]);
 
   useEffect(() => { if (paused || v.phase === 'timeup') audio.stopAllLoops(); }, [paused, v.phase]);
@@ -112,7 +123,7 @@ export function Play({ level, onQuit, onHome, onNext, onReplay }: { level: Level
     <main className="screen play">
       <canvas ref={canvas} className="table" aria-label={`Cooking ${level.name}, scene ${v.index + 1} of ${v.count}`} />
       {!ready && <div className="veil soft"><p className="wait">Setting the table…</p></div>}
-      <div className="hud-top">
+      <div className="hud-top" ref={hud}>
         <Btn className="round gold" label="Pause" onClick={pause}><Art n="ui_pause" w={84} /></Btn>
         <div className="clock">
           {run.opts.timed

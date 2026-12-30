@@ -6,7 +6,12 @@ import type { CutOpts, DipOpts, DragOpts, Gesture, Mood, Place, Prop, PropOpts, 
 
 /** Fingers hide things: a held item floats this far above the pointer. */
 export const LIFT = 46;
-const PAD = 34;
+/** How far next to its target a thing may be dropped. */
+const PAD = 64;
+/** Nothing is harder to hit than a circle of this radius, and a touch reaches this far for something that is needed now. */
+const FINGER = 75, REACH = 130;
+/** Scores above this are things that are needed now, right under the finger. */
+const NEEDED = 2500;
 
 interface Tween { t: number; delay: number; dur: number; o: Record<string, number>; from: Record<string, number> | null; to: Record<string, number>; ease: (k: number) => number; done?: () => void }
 interface Held { prop: Prop; pt: V; off: V; restore: Place & { z: number }; age: number; moved: number; tilt: number; over: boolean }
@@ -265,7 +270,7 @@ export class Scene {
       held: (h, _dt, t) => {
         const it = item();
         if (!carrying) {
-          if (h.age > 0.08 && this.inside(o.item, this.tipOf(h.prop), -8)) {
+          if (h.age > 0.08 && this.inside(o.item, this.tipOf(h.prop), 8)) {
             const other = this.tasks.some((q) => q !== t && q.carrying);
             if (other) return;
             carrying = t.carrying = true;
@@ -318,7 +323,7 @@ export class Scene {
       held: (h, dt, t) => {
         const tip = this.tipOf(h.prop);
         if (!loaded) {
-          if (this.inside(o.from, tip, 6)) {
+          if (this.inside(o.from, tip, 24)) {
             loaded = true;
             h.prop.art = o.loaded;
             this.onSfx(o.loadSfx ?? 'scoop');
@@ -485,24 +490,45 @@ export class Scene {
     if (p.hidden || p.ghost || p.a < 0.3) return false;
     const h = this.height(p) * p.sy;
     const d = rotate({ x: v.x - p.x, y: v.y - p.y }, -p.rot);
-    const px = Math.max(p.w / 2, 46) + 10, py = Math.max(h / 2, 46) + 10;
+    const px = Math.max(p.w / 2 + 10, FINGER), py = Math.max(h / 2 + 10, FINGER);
     return Math.abs(d.x) <= px && Math.abs(d.y) <= py && (d.x / px) ** 4 + (d.y / py) ** 4 <= 1.25;
   }
-  down(v: V) {
-    if (this.held || this.finished) return;
-    const open = this.tasks.filter((t) => this.available(t));
+  /** Distance from a touch to the edge of a prop, 0 on the prop itself. */
+  private gap(p: Prop, v: V) {
+    const d = rotate({ x: v.x - p.x, y: v.y - p.y }, -p.rot);
+    return Math.hypot(Math.max(0, Math.abs(d.x) - p.w / 2), Math.max(0, Math.abs(d.y) - (this.height(p) * p.sy) / 2));
+  }
+  /** The player is holding, chopping or swiping something. */
+  get busy() {
+    return !!(this.held || this.swiping || this.slicing || this.lifting);
+  }
+  /** What a touch here takes hold of or presses. */
+  pick(v: V, open = this.tasks.filter((t) => this.available(t))) {
     let best: { p: Prop; score: number; t: Task | null } | null = null;
     for (const p of this.props) {
-      if (!this.hit(p, v)) continue;
+      if (p.hidden || p.ghost || p.a < 0.3) continue;
       const press = open.find((t) => t.on === p.id && (t.tap || t.swipe)) ?? null;
       if (!press && !p.drag) continue;
-      const wanted = press || open.some((t) => t.item === p.id);
-      const score = (wanted ? 1000 : 0) + p.z + p.seq / 1000 - dist(p, v) / 4000;
+      // What is needed now wins, even if the finger lands a little beside it or on a tool next to it.
+      const wanted = press || open.some((t) => t.item === p.id), gap = this.gap(p, v), hit = this.hit(p, v);
+      if (!hit && !(wanted && gap < REACH)) continue;
+      const tier = wanted ? (hit || gap < FINGER ? 3 : 1) : gap ? 0 : 2;
+      const score = tier * 1000 + (gap ? -gap : 300 + p.z + p.seq / 1000 - dist(p, v) / 4000);
       if (!best || score > best.score) best = { p, score, t: press };
     }
+    return best;
+  }
+  /** A finger that came down on nothing useful: too early, or beside it. It still gets what it needs by waiting or sliding there. */
+  private reaching: V | null = null;
+  down(v: V) {
+    this.reaching = null;
+    if (this.held || this.finished) return;
+    const open = this.tasks.filter((t) => this.available(t));
+    let best = this.pick(v, open);
     if (!best) {
       const chop = open.find((t) => t.kind === 'cut' && this.inside({ ...this.zoneOf(t.on!), rx: 330, ry: 230 }, v, 0));
       if (!chop) {
+        this.reaching = v;
         // Nothing to do with it right now, but it still has a name.
         const p = this.props.filter((q) => nameOf(q.art) && this.hit(q, v)).sort((a, b) => b.z - a.z)[0];
         if (p) { this.name(p); this.pop(p, 0.06); }
@@ -535,6 +561,7 @@ export class Scene {
     if (p.onPick) { const f = p.onPick; p.onPick = null; f(); }
   }
   move(v: V) {
+    if (this.reaching) this.reaching = v;
     if (this.lifting) {
       const { p, from } = this.lifting;
       if (dist(v, from) < 24) return;
@@ -560,6 +587,7 @@ export class Scene {
     this.held.pt = v;
   }
   up() {
+    this.reaching = null;
     this.slicing = null;
     this.lifting = null;
     if (this.swiping) {
@@ -637,6 +665,10 @@ export class Scene {
   /* ───────── loop ───────── */
   update(dt: number): void {
     this.time += dt;
+    if (this.reaching) {
+      const got = this.pick(this.reaching);
+      if (got && got.score > NEEDED) this.down(this.reaching);
+    }
     const live = this.tweens;
     this.tweens = [];
     for (const w of live) {
@@ -655,7 +687,7 @@ export class Scene {
       const tool = this.tasks.find((t) => t.item === p.id && this.available(t) && (t.kind === 'use' || t.kind === 'dip'));
       const armed = tool && (!tool.armed || tool.armed());
       const point = { x: h.pt.x, y: h.pt.y - LIFT };
-      h.over = !!armed && tool!.targets().some((z) => this.inside(z, point, 10));
+      h.over = !!armed && tool!.targets().some((z) => this.inside(z, point, 36));
       const want = h.over ? tool!.tilt ?? 0 : p.holdRot ?? p.home.rot * 0.3;
       p.rot = lerp(p.rot, want + (h.over && tool!.mode === 'shake' ? Math.sin(this.time * 34) * 9 : 0), 1 - Math.exp(-dt * 16));
       // Slide from "where it was grabbed" to "tip under the finger".
