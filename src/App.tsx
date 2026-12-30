@@ -23,7 +23,7 @@ export default function App() {
   useEffect(() => {
     void Promise.all([loadArt([...SPRITE_NAMES, 'bg_kitchen', 'bg_wood'], (k) => setLoad(Math.min(0.99, k))), document.fonts?.ready]).then(() => setLoad(1));
   }, []);
-  useEffect(() => { audio.setMusicOn(settings.music); audio.setSfxOn(settings.sfx); audio.setVoiceOn(settings.voice); }, [settings.music, settings.sfx, settings.voice]);
+  useEffect(() => { audio.setMusicOn(settings.music); audio.setSfxOn(settings.sfx); audio.setVoiceOn(settings.talk); }, [settings.music, settings.sfx, settings.talk]);
   useEffect(() => {
     // Browsers only allow sound after the first touch.
     const go = () => audio.unlock();

@@ -1,4 +1,5 @@
 import type { ArtName } from '../artManifest';
+import type { Clip } from '../voice';
 import type { V } from './math';
 
 export type Mood = 'love' | 'yum' | 'angry' | 'think';
@@ -40,7 +41,9 @@ export type PropOpts = Partial<Omit<Prop, 'id' | 'art' | 'x' | 'y' | 'w' | 'seq'
 export interface Gesture { type: 'drag' | 'hold' | 'rub' | 'tap' | 'swipe'; pts: V[]; n?: number; r?: number }
 
 export interface HeldInfo { prop: Prop; age: number; moved: number; over: boolean }
-export interface TaskBase { needs?: string[]; when?: () => boolean; icon?: ArtName }
+export interface TaskBase { needs?: string[]; when?: () => boolean; icon?: ArtName;
+  /** What the voice says when this starts (pour, shake, stir, chop, wait, swipe). */
+  say?: Clip }
 export interface Task {
   id: string; kind: 'drag' | 'use' | 'scoop' | 'dip' | 'tap' | 'cut' | 'wait' | 'swipe' | 'auto';
   needs: string[]; when?: () => boolean; icon: ArtName | null; done: boolean; p: number;

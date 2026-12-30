@@ -37,6 +37,10 @@ describe('save', () => {
     expect(claimGift(s, d)).toBe(s);
     expect(giftReady(s, new Date(2026, 0, 6))).toBe(true);
   });
+  it('turns the recorded voice on for saves that had the old robot voice off', () => {
+    expect(parseSave(JSON.stringify({ settings: { voice: false, music: false } })).settings).toMatchObject({ talk: true, music: false });
+    expect(parseSave(JSON.stringify({ settings: { talk: false } })).settings.talk).toBe(false);
+  });
   it('survives broken or hostile storage', () => {
     expect(parseSave('{oops')).toEqual(fresh());
     expect(parseSave('null')).toEqual(fresh());

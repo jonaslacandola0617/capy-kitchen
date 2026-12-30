@@ -1,6 +1,7 @@
 import type { Gesture, Sfx } from './engine/types';
 import { Scene } from './engine/scene';
 import type { Level } from './levels';
+import type { Clip } from './voice';
 
 export type Phase = 'enter' | 'play' | 'leave' | 'timeup' | 'won';
 export interface RunView { phase: Phase; index: number; count: number; progress: number; time: number; frozen: number; hinting: boolean; stars: number; mistakes: number }
@@ -31,7 +32,7 @@ export class Run {
   private subs = new Set<() => void>();
   private snap: RunView;
   onSfx: (n: Sfx) => void = () => {};
-  onScene: (say: string, i: number) => void = () => {};
+  onSay: (c: Clip) => void = () => {};
   onBuzz: () => void = () => {};
 
   constructor(readonly level: Level, readonly opts: { timed: boolean; helper?: boolean; startAt?: number }) {
@@ -43,6 +44,7 @@ export class Run {
   private load() {
     const s = new Scene();
     s.onSfx = (n) => this.onSfx(n);
+    s.onSay = (c) => this.onSay(c);
     s.onMistake = () => { this.mistakes += 1; this.onBuzz(); };
     this.level.scenes[this.index].build(s);
     this.scene = s;
@@ -87,7 +89,7 @@ export class Run {
     const s = this.scene;
     if (this.phase === 'enter') {
       this.wipe = Math.min(1, this.wipe + dt / WIPE);
-      if (this.wipe >= 1) { this.phase = 'play'; this.onScene(this.level.scenes[this.index].say, this.index); }
+      if (this.wipe >= 1) this.phase = 'play';
     } else if (this.phase === 'leave') {
       this.wipe = Math.max(0, this.wipe - dt / WIPE);
       if (this.wipe <= 0) { this.index += 1; this.load(); this.phase = 'enter'; }

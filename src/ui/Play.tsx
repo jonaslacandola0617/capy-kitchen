@@ -39,10 +39,11 @@ export function Play({ level, onQuit, onHome, onNext, onReplay }: { level: Level
   useEffect(() => {
     run.onSfx = playSfx;
     run.onBuzz = () => { if (getSave().settings.vibrate) navigator.vibrate?.(40); };
-    run.onScene = (say, i) => audio.speakStageIntro(`${level.id}-${i}`, say);
+    run.onSay = (c) => audio.say(c);
+    audio.loadVoice();
     if (import.meta.env.DEV || E2E) (window as unknown as { __capy?: unknown }).__capy = run;
     return () => audio.stopAllLoops();
-  }, [run, level]);
+  }, [run]);
 
   run.paused = paused || !ready;
 

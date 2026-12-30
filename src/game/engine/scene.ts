@@ -1,4 +1,5 @@
 import { ART, type ArtName } from '../artManifest';
+import { nameOf, type Clip } from '../voice';
 import { clamp, dist, Ease, len, lerp, rotate, type V } from './math';
 import { Particles } from './particles';
 import type { CutOpts, DipOpts, DragOpts, Gesture, Mood, Place, Prop, PropOpts, ScoopOpts, Sfx, StageOpts, SwipeOpts, TapOpts, Target, Task, TaskBase, UseOpts, WaitOpts, Zone } from './types';
@@ -32,6 +33,7 @@ export class Scene {
   finished = false;
   onSfx: (name: Sfx, k?: number) => void = () => {};
   onMistake: () => void = () => {};
+  onSay: (c: Clip) => void = () => {};
   private map = new Map<string, Prop>();
   private byId = new Map<string, Task>();
   private tweens: Tween[] = [];
@@ -89,6 +91,15 @@ export class Scene {
   inside(t: Target, v: V, pad = PAD) {
     const z = this.zoneOf(t);
     return ((v.x - z.x) / (z.rx + pad)) ** 2 + ((v.y - z.y) / (z.ry + pad)) ** 2 <= 1;
+  }
+
+  /* ───────── voice ───────── */
+  say(c?: Clip) {
+    if (c) this.onSay(c);
+  }
+  /** Say what this is. A plate of food is called after the food on it. */
+  private name(p: Prop) {
+    this.say(nameOf(p.art) ?? nameOf(this.tasks.find((t) => t.item === p.id && this.available(t))?.icon));
   }
 
   /* ───────── time ───────── */
@@ -226,7 +237,9 @@ export class Scene {
       },
       held: (h, dt, t) => {
         if (!h.over) return;
+        const fresh = !t.p;
         t.p = clamp(t.p + (o.mode === 'stir' ? h.moved / (o.travel ?? 2600) : dt / (o.time ?? 1.1)), 0, 1);
+        if (fresh && t.p) this.say(o.say);
         if (o.mode !== 'stir' || h.moved > 1) this.onSfx(o.sfx ?? (o.mode === 'stir' ? 'stir' : 'pour'));
         o.onP?.(t.p, this.tipOf(h.prop), dt, h.moved);
         if (t.p >= 1) {
@@ -259,6 +272,7 @@ export class Scene {
             it.home = { x: it.x, y: it.y, rot: it.rot, w: it.w, z: it.z };
             it.z = 98;
             this.onSfx('scoop');
+            this.name(it);
             this.pop(it, 0.08);
           }
           return;
@@ -308,6 +322,8 @@ export class Scene {
             loaded = true;
             h.prop.art = o.loaded;
             this.onSfx(o.loadSfx ?? 'scoop');
+            this.name(h.prop);
+            this.say(o.say);
             this.pop(h.prop);
           }
           return;
@@ -368,6 +384,7 @@ export class Scene {
         this.add(edge, 'knife_edge', edgeX(0), v.y + 30, 84, { z: v.z + 2, tip: { x: 0, y: -0.2 } });
         this.pop(this.get(edge));
         this.onSfx('knife');
+        this.say(o.say);
       },
     });
     return this.register(id, { needs: [`${id}:knife`], icon: o.icon }, {
@@ -409,7 +426,7 @@ export class Scene {
     return this.register(id, o, {
       kind: 'wait', strict: false, targets: () => [], clock: o.at, gesture: () => null,
       tick: (dt, t) => {
-        if (t.p === 0) o.start?.();
+        if (t.p === 0) { o.start?.(); this.say(o.say); }
         t.p = clamp(t.p + dt / o.time, 0, 1);
         o.onP?.(t.p, dt);
         if (t.p >= 1) {
@@ -429,6 +446,7 @@ export class Scene {
       swipe: (d, t) => {
         const k = clamp((d.x * o.by.x + d.y * o.by.y) / (L * L), 0, 1);
         if (k <= t.p && !o.back) return;
+        if (!t.p && k) this.say(o.say);
         if (Math.abs(k - t.p) > 0.01) this.onSfx(o.sfx ?? 'slide');
         t.p = k;
         o.onP?.(k);
@@ -484,11 +502,17 @@ export class Scene {
     }
     if (!best) {
       const chop = open.find((t) => t.kind === 'cut' && this.inside({ ...this.zoneOf(t.on!), rx: 330, ry: 230 }, v, 0));
-      if (!chop) return;
+      if (!chop) {
+        // Nothing to do with it right now, but it still has a name.
+        const p = this.props.filter((q) => nameOf(q.art) && this.hit(q, v)).sort((a, b) => b.z - a.z)[0];
+        if (p) { this.name(p); this.pop(p, 0.06); }
+        return;
+      }
       best = { p: this.get(chop.on!), score: 0, t: chop };
     }
     const { p, t } = best;
     if (t?.tap) {
+      if (t.kind === 'tap') this.name(p);
       t.tap(t);
       this.focus = { x: p.x, y: p.y };
       if (t.kind === 'cut') this.slicing = { task: t, last: v, t: -0.22 };
@@ -507,6 +531,7 @@ export class Scene {
     p.z = 100;
     this.pop(p, 0.1);
     this.onSfx('pick');
+    this.name(p);
     if (p.onPick) { const f = p.onPick; p.onPick = null; f(); }
   }
   move(v: V) {

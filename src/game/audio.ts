@@ -1,8 +1,9 @@
+import { CLIPS, Narrator, type Clip } from './voice';
+
 /**
- * Cozy tactile ASMR Web Audio sound engine:
- * - Soft warm music-box lullaby loop balanced underneath crisp kitchen SFX.
- * - Robotic TTS is completely OFF by default (`voiceOn = false`), strictly opt-in
- *   via Settings and debounced to speak at most once per stage entry.
+ * Cozy Web Audio sound engine:
+ * - A soft music-box lullaby underneath crisp kitchen sounds, all synthesised.
+ * - A recorded voice that names the food and says what the player is doing (see voice.ts).
  * - All loops stop cleanly on Mute, Home/Book, Pause, or unmount.
  */
 
@@ -12,12 +13,9 @@ class CozyAudioEngine {
   private noteStep = 0;
   private muted = false;
   private musicOn = true;
-  private voiceOn = false;
+  private voiceOn = true;
   private sfxOn = true;
   private get quiet() { return this.muted || !this.sfxOn; }
-  private speechQueueId = 0;
-  private lastStageSpeechKey = '';
-  private lastSpeechTime = 0;
 
   private waterLoopSource: AudioBufferSourceNode | null = null;
   private waterLoopGain: GainNode | null = null;
@@ -70,7 +68,7 @@ class CozyAudioEngine {
     this.stopWaterLoop();
     this.stopSizzleLoop();
     this.stopBlender();
-    this.cancelSpeech();
+    this.narrator.stop();
   }
 
   public setMuted(muted: boolean) {
@@ -94,9 +92,7 @@ class CozyAudioEngine {
 
   public setVoiceOn(voiceOn: boolean) {
     this.voiceOn = voiceOn;
-    if (!voiceOn) {
-      this.cancelSpeech();
-    }
+    if (!voiceOn) this.narrator.stop();
   }
 
   /** Sixteen-bar music box: bass, a slow broken chord and a wandering tune, all very quiet. */
@@ -112,13 +108,15 @@ class CozyAudioEngine {
       const step = this.noteStep++;
       const chord = chords[Math.floor(step / 8) % chords.length];
       const at = ctx.currentTime + 0.02;
-      if (step % 8 === 0) this.bell(chord[0], at, 2.6, 0.03, 'triangle');
-      if (step % 2 === 0) this.bell(chord[1 + ((step / 2) % 2)], at, 1.5, 0.011, 'sine');
+      // The music steps back while somebody is talking.
+      const vol = this.narrator.talking ? 0.4 : 1;
+      if (step % 8 === 0) this.bell(chord[0], at, 2.6, 0.03 * vol, 'triangle');
+      if (step % 2 === 0) this.bell(chord[1 + ((step / 2) % 2)], at, 1.5, 0.011 * vol, 'sine');
       const freq = this.melody[step % this.melody.length];
       const rest = Math.floor(step / 32) % 4 === 3;
       if (freq > 0 && !rest) {
-        this.bell(freq * 2, at, 1.3, 0.017, 'sine');
-        this.bell(freq * 4, at, 0.5, 0.004, 'sine');
+        this.bell(freq * 2, at, 1.3, 0.017 * vol, 'sine');
+        this.bell(freq * 4, at, 0.5, 0.004 * vol, 'sine');
       }
     }, 420);
   }
@@ -544,65 +542,48 @@ class CozyAudioEngine {
     this.tone(420, 510, 0.06, 'sine', 0.042);
   }
 
-  public cancelSpeech() {
-    this.speechQueueId += 1;
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // Ignore browser speech errors
-      }
+  /* ───────── recorded voice ───────── */
+  private clips = new Map<Clip, Promise<ArrayBuffer>>();
+  private decoded = new Map<Clip, AudioBuffer>();
+  private narrator = new Narrator((c, done) => this.playClip(c, done));
+
+  private fetchClip(c: Clip) {
+    let p = this.clips.get(c);
+    if (!p) {
+      p = fetch(`/voice/${c}.mp3`).then((r) => { if (!r.ok) throw new Error(`voice ${c}: ${r.status}`); return r.arrayBuffer(); });
+      this.clips.set(c, p);
+      // Offline or a bad connection: try again the next time it is needed.
+      p.catch(() => this.clips.delete(c));
     }
+    return p;
   }
-
-  /**
-   * Non-verbal chirp always works when unmuted; robotic TTS only runs when
-   * explicitly opted in via Settings (`voiceOn === true`) AND debounced so it
-   * never overlaps or repeats per tap/drag.
-   */
-  public speak(
-    _text: string,
-    options?: { chirp?: 'happy' | 'curious' | 'gentle'; interrupt?: boolean; stageKey?: string }
-  ) {
-    if (options?.chirp) {
-      this.capyChirp(options.chirp);
-    }
-    // Strictly opt-in + stage-entry-only narration!
-    if (this.muted || !this.voiceOn || !options?.stageKey) return;
-    this.speakStageIntro(options.stageKey, _text);
+  /** Fetch every line ahead of time, so that a touch is answered at once. */
+  public loadVoice() {
+    if (this.voiceOn) for (const c of CLIPS) void this.fetchClip(c).catch(() => {});
   }
-
-  public speakStageIntro(stageKey: string, text: string) {
-    if (this.muted || !this.voiceOn) return;
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    const now = performance.now();
-    if (stageKey === this.lastStageSpeechKey && now - this.lastSpeechTime < 4500) return;
-    this.lastStageSpeechKey = stageKey;
-    this.lastSpeechTime = now;
-
-    const myId = ++this.speechQueueId;
-    try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.rate = 0.92;
-      utter.pitch = 1.08;
-      utter.volume = 0.78;
-      const voices = window.speechSynthesis.getVoices?.() ?? [];
-      const warmEnglish =
-        voices.find(
-          (v) =>
-            v.lang.startsWith('en') &&
-            /samantha|karen|aria|jenny|natural|google us english|victoria/i.test(v.name)
-        ) ?? voices.find((v) => v.lang.startsWith('en'));
-      if (warmEnglish) utter.voice = warmEnglish;
-
-      window.setTimeout(() => {
-        if (myId !== this.speechQueueId || this.muted || !this.voiceOn) return;
-        window.speechSynthesis.speak(utter);
-      }, 120);
-    } catch {
-      // Speech synthesis unavailable
-    }
+  public say(c: Clip) {
+    if (this.voiceOn && !this.muted) this.narrator.say(c);
+  }
+  private playClip(c: Clip, done: () => void) {
+    const ctx = this.ensureContext();
+    let source: AudioBufferSourceNode | null = null, stopped = false;
+    const start = (b: AudioBuffer) => {
+      if (stopped) return;
+      source = ctx!.createBufferSource();
+      source.buffer = b;
+      source.onended = done;
+      source.connect(ctx!.destination);
+      source.start();
+    };
+    const ready = this.decoded.get(c);
+    if (!ctx) done();
+    else if (ready) start(ready);
+    // decodeAudioData empties the buffer it is given, so it gets a copy.
+    else this.fetchClip(c).then((b) => ctx.decodeAudioData(b.slice(0))).then((b) => { this.decoded.set(c, b); start(b); }).catch(() => { if (!stopped) done(); });
+    return () => {
+      stopped = true;
+      if (source) { source.onended = null; source.stop(); }
+    };
   }
 }
 
