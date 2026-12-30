@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { giftReady, nextLevel, totalStars, unlocked, useSave } from '../game/save';
 import { LEVELS, type Level } from '../game/levels';
 import { playSfx } from '../game/sfx';
-import { Art, Btn, Stars, u } from './kit';
+import { Art, Btn, dishW, Stars, u } from './kit';
 import { TopBar, type Popup } from './Popups';
 
 export function Home({ onCook, onBook, open }: { onCook: (l: Level) => void; onBook: () => void; open: (p: Popup) => void }) {
@@ -29,7 +29,7 @@ export function Home({ onCook, onBook, open }: { onCook: (l: Level) => void; onB
       <Art n="kitchen_front" w={1080} className="counter" />
       <div className="on-counter">
         <Btn className="round tall" label="Recipe book" onClick={onBook}><Art n="ui_book" w={120} /><small>Recipes</small></Btn>
-        <button type="button" className="today-dish" aria-label={`Cook ${next.name}`} onClick={() => { playSfx('tap'); onCook(next); }}><Art n={next.dish} w={next.dish === 'dish_smoothie' ? 210 : 330} className="float" /></button>
+        <button type="button" className="today-dish" aria-label={`Cook ${next.name}`} onClick={() => { playSfx('tap'); onCook(next); }}><Art n={next.dish} w={Math.min(330, dishW(next.dish, 330))} className="float" /></button>
         <Btn className="round tall" label={gift ? 'Daily gift, ready' : 'Daily gift'} onClick={() => open('daily')}><Art n="ui_calendar" w={116} /><small>Gift</small>{gift && <i className="dot" />}</Btn>
       </div>
       <Btn className="big green cook" onClick={() => onCook(next)}><span><small>Level {next.id}</small>{next.name}</span></Btn>
@@ -61,7 +61,7 @@ export function Book({ onPick, onHome, open, page, setPage }: { onPick: (l: Leve
                 aria-label={open_ ? `Level ${l.id}, ${l.name}, ${s.stars[l.id] ?? 0} stars` : `Level ${l.id}, locked`}
                 onClick={() => { if (open_) { playSfx('flip'); onPick(l); } else { playSfx('hmm'); setBump(l.id); window.setTimeout(() => setBump(0), 450); } }}>
                 <b className="num">{l.id}</b>
-                <span className="pic"><Art n={l.dish} w={l.dish === 'dish_smoothie' ? 170 : l.dish === 'dish_bento' ? 300 : 232} />{!open_ && <Art n="ui_lock" w={104} className="lock" />}</span>
+                <span className="pic"><Art n={l.dish} w={dishW(l.dish, 232)} />{!open_ && <Art n="ui_lock" w={104} className="lock" />}</span>
                 <strong>{l.name}</strong>
                 {open_ ? <Stars n={s.stars[l.id] ?? 0} size={46} /> : <span style={{ height: u(46) }} />}
               </button>

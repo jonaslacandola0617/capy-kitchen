@@ -23,6 +23,8 @@ function tool(s: Scene, art: ToolName, x: number, y: number, w: number, o: PropO
   const [tx, ty] = TOOLS[art].tip;
   return s.add(art, art, x, y, w, { drag: true, z: 40, tip: { x: tx, y: ty }, ...o });
 }
+/** The one place in front of the player where the next ingredient always appears. */
+const HERE: V = { x: 540, y: 1410 };
 const tilt = (t: ToolName) => TOOLS[t].tilt;
 
 const steamFrom = (s: Scene, at: V, spread = 160) => { let t = 0; return (dt: number) => { if ((t += dt) > 0.24) { t = 0; s.fx.steam(at, spread); } }; };
@@ -35,24 +37,24 @@ export const garden = (...crops: { crop: Crop; n: number }[]) =>
   def('garden', `Let's pick ${crops.map((c) => c.crop).join(' and ')}!`, (s) => {
     const field = !crops.some((c) => TALL[c.crop]);
     s.bg = field ? 'bg_field' : 'bg_garden';
-    const cols = crops.length;
-    const cx = (i: number) => (cols === 1 ? 540 : 285 + i * 510);
+    const picks = ({ crop, n }: { crop: Crop; n: number }) => Array.from({ length: n }, (_, i) => `${crop}${i}`);
+    // One crop at a time: the next plant arrives when the sack of the first one is full.
     crops.forEach(({ crop, n }, c) => {
-      const x = cx(c), sack = `sack_${crop}`, sackX = cols === 1 ? 540 : x + (c ? 10 : 40), sackY = 1590;
+      const x = 540, sack = `sack_${crop}`, sackX = 540, sackY = 1590, from = s.props.length;
       s.add(`${sack}_back`, 'sack_back', sackX, sackY, 330, { z: 30, flat: true });
       s.add(sack, 'sack_front', sackX, sackY, 330, { z: 50, zone: { dx: 0, dy: -0.1, rx: 0.5, ry: 0.5 } });
       s.add(`${sack}_tag`, crop, sackX, sackY + 40, ART[crop][0] > 300 ? 170 : 128, { z: 51, flat: true, dirt: 0 });
       const spots: { x: number; y: number; w: number; rot?: number; soil?: boolean; art?: ArtName }[] = [];
       if (crop === 'tomato') {
-        s.add('vine', 'plant_tomato', x, 920, 480, { z: 5 });
-        spots.push({ x: x - 118, y: 720, w: 168 }, { x: x + 122, y: 850, w: 176 }, { x: x - 96, y: 1070, w: 180 });
-        for (const [i, [dx, dy]] of [[134, 620], [120, 1130]].entries()) {
+        s.add('vine', 'plant_tomato', x, 900, 560, { z: 5 });
+        spots.push({ x: x - 138, y: 670, w: 190 }, { x: x + 142, y: 820, w: 196 }, { x: x - 112, y: 1075, w: 200 });
+        for (const [i, [dx, dy]] of [[156, 550], [140, 1145]].entries()) {
           const g = s.add(`green${i}`, 'tomato_green', x + dx, dy, 140, { drag: true, food: true, z: 21 });
           s.settle(g);
         }
       } else if (crop === 'cucumber') {
-        s.add('trellis', 'trellis', x, 930, 520, { z: 5 });
-        spots.push({ x: x - 100, y: 700, w: 270, rot: 78 }, { x: x + 92, y: 890, w: 280, rot: 96 }, { x: x - 84, y: 1120, w: 270, rot: 84 });
+        s.add('trellis', 'trellis', x, 900, 620, { z: 5 });
+        spots.push({ x: x - 120, y: 640, w: 310, rot: 78 }, { x: x + 110, y: 860, w: 320, rot: 96 }, { x: x - 100, y: 1130, w: 310, rot: 84 });
       } else if (crop === 'strawberry') {
         s.add('bush', 'berry_bush', x, 1070, 900, { z: 5 });
         for (const [dx, dy] of [[-290, 1080], [-120, 950], [60, 1110], [190, 940], [310, 1130]]) spots.push({ x: x + dx, y: dy, w: 140 });
@@ -61,8 +63,8 @@ export const garden = (...crops: { crop: Crop; n: number }[]) =>
         const buried = crop === 'carrot' || crop === 'onion' || crop === 'potato' || crop === 'scallion';
         const w = { lettuce: 380, carrot: 380, scallion: 380, broccoli: 280, onion: 250, potato: 300, mushroom: 230 }[crop as string] ?? 240;
         for (let i = 0; i < n; i++) {
-          const px = x + (i - (n - 1) / 2) * (cols === 1 ? 325 : 215), py = 1010 + (i % 2) * 210;
-          spots.push({ x: px, y: py, w: cols === 1 ? w : w * 0.8, rot: ART[crop][0] > 300 && crop !== 'potato' ? -90 : 0, soil: buried });
+          const px = x + (i - (n - 1) / 2) * 325, py = 1010 + (i % 2) * 210;
+          spots.push({ x: px, y: py, w, rot: ART[crop][0] > 300 && crop !== 'potato' ? -90 : 0, soil: buried });
         }
       }
       spots.slice(0, n).forEach((p, i) => {
@@ -91,8 +93,9 @@ export const garden = (...crops: { crop: Crop; n: number }[]) =>
           done: () => { s.pop(s.get(sack), 0.06); s.fx.burst('star', { x: sackX, y: sackY - 140 }, 3, '#ffe08a'); },
         });
       });
+      s.stage({ show: s.props.slice(from).map((p) => p.id), after: c ? picks(crops[c - 1]) : [], until: c < crops.length - 1 ? picks(crops[c]) : undefined });
     });
-    s.auto('cheer', { needs: crops.flatMap(({ crop, n }) => Array.from({ length: n }, (_, i) => `${crop}${i}`)), run: (done) => { s.react('love'); done(); } });
+    s.auto('cheer', { needs: crops.flatMap(picks), run: (done) => { s.react('love'); done(); } });
   });
 
 /* ───────── 2. sink + chopping board ───────── */
@@ -140,9 +143,8 @@ const drawWater = (level: () => number) => (c: CanvasRenderingContext2D, p: Prop
 };
 
 export const prep = (...list: VegName[]) =>
-  def('prep', 'Wash everything, then chop chop chop!', (s) => {
+  def('prep', 'Wash it, then chop chop chop! One at a time.', (s) => {
     s.bg = 'bg_counter';
-    const n = list.length;
     let level = 0, flowing = false;
     s.add('sink', 'sink', 540, 500, 1010, { z: 1, flat: true });
     s.add('drain', 'drain', 640, 545, 92, { z: 2, flat: true });
@@ -163,69 +165,68 @@ export const prep = (...list: VegName[]) =>
     s.add('tap', 'tap_knob', 968, 340, 100, { z: 9 });
     s.add('plug', 'plug', 968, 480, 96, { drag: true, z: 9 });
     s.add('board', 'board', 352, 1005, 640, { z: 3 });
-    tool(s, 'knife', 738, 1000, 112, { z: 30 });
     s.add('bin', 'bin', 935, 900, 262, { z: 3, zone: { dx: 0, dy: 0, rx: 0.5, ry: 0.7 } });
     s.add('bin_front', 'bin_front', 935, 900, 262, { z: 36, flat: true });
 
     s.drag('plug', { item: 'plug', to: 'drain', at: () => ({ x: 640, y: 543 }), strict: false, sfx: 'tap', done: (p) => { p.z = 3; } });
     s.tap('faucet', { on: 'tap', needs: ['plug'], sfx: 'knob', done: () => { flowing = true; s.onSfx('waterOn'); s.tween(s.get('tap'), { rot: 90 }, 0.3); } });
-    s.wait('fill', { needs: ['faucet'], time: 1.5, onP: (p) => { level = p; if (Math.random() < 0.3) s.fx.spawn('ring', { x: 592, y: 548 }, { size: 60, life: 0.6 }); } });
-    // Order matters for the glove: soak everything, turn the tap off, chop, and pull the plug at the end.
-    const chopping: (() => void)[] = [];
+    s.wait('fill', {
+      needs: ['faucet'], time: 1.4, onP: (p) => { level = p; if (Math.random() < 0.3) s.fx.spawn('ring', { x: 592, y: 548 }, { size: 60, life: 0.6 }); },
+      done: () => { flowing = false; s.onSfx('waterOff'); s.tween(s.get('tap'), { rot: 0 }, 0.3); },
+    });
 
-    const plateW = Math.min(250, 1000 / n), plateX = (i: number) => 540 + (i - (n - 1) / 2) * (1010 / Math.max(n, 3));
-    const basketSpots = [[-52, -90], [54, -62], [-50, 22], [52, 56], [0, 104]];
-    const waterSpots = [[470, 468], [680, 610], [800, 478], [500, 620], [640, 470]];
+    const first = list.find((q) => (VEG[q] as Veg).cut);
+    if (first) tool(s, 'knife', 738, 1000, 112, { z: 30 });
+    // Each vegetable goes all the way from the basket to its plate before the next one comes out.
+    let prev = ['fill'];
     list.forEach((name, i) => {
       const v: Veg = VEG[name];
-      const small = Math.min(v.w * 0.62, 210), plate = `plate_${name}`;
-      s.add(plate, 'plate_side', plateX(i), 1318, plateW, { z: 3, zone: { dx: 0, dy: -0.03, rx: 0.46, ry: 0.5 } });
-      s.add(`ghost_${name}`, v.icon, plateX(i), 1306, plateW * 0.44, { z: 4, ghost: true, flat: true });
-      const [bx, by] = basketSpots[i];
+      const plate = `dish_${name}`, plateX = 884, plateY = 1300, plateW = 310;
+      s.add(plate, 'plate_side', plateX, plateY, plateW, { z: 3, zone: { dx: 0, dy: -0.03, rx: 0.46, ry: 0.5 } });
+      const ghost = s.add(`ghost_${name}`, v.icon, plateX, plateY - 14, plateW * 0.42, { z: 4, ghost: true, flat: true });
       const art: ArtName = v.art ?? (name as ArtName);
-      const p = s.add(name, art, 226 + bx, 500 + by, small, { drag: true, food: true, z: 10 + i, dirt: 1, rot: ART[art][0] > 300 ? -50 + i * 34 : -12 + i * 9, holdRot: 0 });
-      const [wx, wy] = waterSpots[i];
-      s.drag(`wash_${name}`, { item: name, to: { x: 640, y: 540, rx: 250, ry: 160 }, strict: false, needs: ['fill'], keep: true, sfx: 'splash', at: { x: wx, y: wy, rot: -8 + i * 6, z: 10 }, done: () => { p.bob = 1; s.fx.burst('drop', p, 10, '#bfeaf8'); s.fx.spawn('ring', p, { size: 130, life: 0.7 }); } });
+      const p = s.add(name, art, 226, 490, Math.min(v.w * 0.8, 260), { drag: true, food: true, z: 10 + i, dirt: 1, rot: ART[art][0] > 300 ? -50 : -8, holdRot: 0 });
+      s.drag(`wash_${name}`, { item: name, to: { x: 640, y: 540, rx: 250, ry: 160 }, strict: false, needs: prev, keep: true, sfx: 'splash', at: { x: 620, y: 530, rot: -6, z: 10 }, done: () => { p.bob = 1; s.fx.burst('drop', p, 10, '#bfeaf8'); s.fx.spawn('ring', p, { size: 130, life: 0.7 }); } });
       s.wait(`soak_${name}`, {
-        needs: [`wash_${name}`], time: 1.3,
+        needs: [`wash_${name}`], time: 1.1,
         onP: (k) => { p.dirt = 1 - k; if (Math.random() < 0.25) s.fx.spawn('bubble', { x: p.x + (Math.random() - 0.5) * 120, y: p.y + (Math.random() - 0.5) * 80 }, { vy: -50, size: 12 + Math.random() * 14, life: 0.8 }); },
         done: () => { s.onSfx('clean'); s.fx.burst('star', p, 5, '#fff6c9', 0.7); s.pop(p); },
       });
-      chopping.push(() => {
-      const finish = (needs: string[]) => {
-        s.drag(`plate_${name}`, { item: name, to: plate, needs, at: () => ({ x: plateX(i), y: 1302, w: Math.min(plateW * 0.68, p.w), rot: 0, z: 12 }), done: () => { s.get(`ghost_${name}`).hidden = true; s.react('love'); s.fx.burst('heart', { x: plateX(i), y: 1290 }, 4, '#ff8f9c', 0.7); } });
-      };
-      if (!v.cut) return finish([`soak_${name}`]);
-      let busy = false;
-      s.drag(`board_${name}`, { item: name, to: 'board', strict: false, needs: [`soak_${name}`], when: () => !list.some((q) => q !== name && s.isDone(`board_${q}`) && !s.isDone(`plate_${q}`)) && !busy, at: { x: 336, y: 990, w: v.w, rot: 0, z: 20 }, done: () => { p.bob = 0; p.drag = false; } });
-      const ends = v.end ? v.ends ?? 1 : 0;
-      s.cut(`cut_${name}`, {
-        veg: name, art: v.cut, n: v.n! * 2, needs: [`board_${name}`], juice: v.juice,
-        done: () => {
-          busy = false;
-          p.drag = true;
-          for (let e = 0; e < ends; e++) {
-            const q = s.get(`scrap_${name}${e}`);
-            q.hidden = false;
-            q.x = p.x + (e ? -1 : 1) * p.w * 0.45;
-            q.y = p.y;
-            const hx = e ? 84 : 590, hy = e ? 1160 : 1150;
-            q.home = { x: hx, y: hy, rot: e ? -30 : 24, w: 78, z: 32 };
-            s.goHome(q);
-          }
-        },
-      });
-      for (let e = 0; e < ends; e++) {
-        const q = s.add(`scrap_${name}${e}`, v.end!, 540, 1000, 78, { drag: true, hidden: true, z: 32 });
-        s.drag(`trash_${name}${e}`, { item: q.id, to: 'bin', strict: false, needs: [`cut_${name}`], sfx: 'trash', at: { x: 900, y: 896, w: 60, z: 34 }, dur: 0.16, done: () => s.tween(q, { y: 940, a: 0 }, 0.3, { ease: Ease.in, done: () => { q.hidden = true; } }) });
+      let ready = [`soak_${name}`];
+      const trash: string[] = [];
+      if (v.cut) {
+        s.drag(`board_${name}`, { item: name, to: 'board', strict: false, needs: ready, at: { x: 336, y: 990, w: v.w, rot: 0, z: 20 }, done: () => { p.bob = 0; p.drag = false; } });
+        const ends = v.end ? v.ends ?? 1 : 0;
+        s.cut(`cut_${name}`, {
+          veg: name, art: v.cut, n: v.n! * 2, needs: [`board_${name}`], juice: v.juice,
+          done: () => {
+            p.drag = true;
+            for (let e = 0; e < ends; e++) {
+              const q = s.get(`scrap_${name}${e}`);
+              q.hidden = false;
+              q.x = p.x + (e ? -1 : 1) * p.w * 0.45;
+              q.y = p.y;
+              q.home = { x: e ? 84 : 590, y: e ? 1160 : 1150, rot: e ? -30 : 24, w: 78, z: 32 };
+              s.goHome(q);
+            }
+          },
+        });
+        for (let e = 0; e < ends; e++) {
+          const q = s.add(`scrap_${name}${e}`, v.end!, 540, 1000, 78, { drag: true, hidden: true, z: 32 });
+          trash.push(`trash_${name}${e}`);
+          s.drag(`trash_${name}${e}`, { item: q.id, to: 'bin', strict: false, needs: [`cut_${name}`], sfx: 'trash', at: { x: 900, y: 896, w: 60, z: 34 }, dur: 0.16, done: () => s.tween(q, { y: 940, a: 0 }, 0.3, { ease: Ease.in, done: () => { q.hidden = true; } }) });
+        }
+        ready = [`cut_${name}`];
       }
-      finish([`cut_${name}`]);
-      });
+      s.drag(`plate_${name}`, { item: name, to: plate, needs: ready, at: () => ({ x: plateX, y: plateY - 18, w: Math.min(plateW * 0.68, p.w), rot: 0, z: 12 }), done: () => { ghost.hidden = true; s.react('love'); s.fx.burst('heart', { x: plateX, y: plateY - 30 }, 4, '#ff8f9c', 0.7); } });
+      const finished = [`plate_${name}`, ...trash];
+      s.stage({ show: [name], after: prev });
+      s.stage({ show: [plate, ghost.id], after: ready, until: finished, clear: [plate, name] });
+      prev = finished;
     });
-    s.tap('tap_off', { on: 'tap', needs: list.map((q) => `soak_${q}`), sfx: 'knob', done: () => { flowing = false; s.onSfx('waterOff'); s.tween(s.get('tap'), { rot: 0 }, 0.3); } });
-    for (const f of chopping) f();
+    if (first) s.stage({ show: ['knife'], after: [`board_${first}`] });
     s.tap('unplug', {
-      on: 'plug', needs: ['tap_off', ...list.map((q) => `plate_${q}`)], sfx: 'glug', done: () => {
+      on: 'plug', needs: prev, sfx: 'glug', done: () => {
         const water = { k: 1 }, p = s.get('plug');
         s.tween(water, { k: 0 }, 0.9);
         s.moveTo(p, { x: 968, y: 480 }, 0.4, undefined, Ease.back);
@@ -303,54 +304,61 @@ export const fry = (items: FryItem[], extras: ArtName[] = [], toolArt: 'spatula'
   def('pan', 'Sizzle, sizzle! Cook it until golden.', (s) => {
     stove(s);
     panOnHob(s);
-    const all = items.flatMap((it, a) => Array.from({ length: it.n ?? 1 }, (_, b) => ({ ...it, id: `food${a}_${b}`, a, b })));
-    const spots: V[] = all.length === 1 ? [{ x: 0, y: 0 }] : all.length === 2 ? [{ x: -86, y: -26 }, { x: 84, y: 38 }] : [{ x: -88, y: -78 }, { x: 84, y: -82 }, { x: 0, y: 72 }, { x: 90, y: 90 }];
-    tool(s, 'oil', 128, 990, 146);
+    const all = items.flatMap((it, a) => Array.from({ length: it.n ?? 1 }, (_, b) => ({ ...it, id: `food${a}_${b}`, a, b, of: it.n ?? 1 })));
+    const SIDE: V = { x: 250, y: 1480 };
+    tool(s, 'oil', 180, 1440, 190);
     tool(s, toolArt, toolArt === 'tongs' ? 530 : 555, toolArt === 'tongs' ? 1668 : 1430, toolArt === 'tongs' ? 330 : 150);
-    const eggs = items[0].raw === 'egg';
-    s.add('raw_tray', eggs ? 'carton' : 'tray_rect', 250, 1480, eggs ? 380 : 400, { z: 3 });
     s.add('out_tray', 'plate', 840, 1480, 420, { z: 3 });
-    if (eggs) s.add('shell_dish', 'dish_round', 120, 1270, 170, { z: 3 });
     const film = s.add('film', 'fx_oil', HOB.x, HOB.y, 330, { z: 7, a: 0, flat: true });
     power(s, 'on', true, ['pan']);
     s.use('oil', { tool: 'oil', over: 'pan', tilt: tilt('oil'), needs: ['on'], stream: { color: '#f2b93a', w: 13 }, sfx: 'glug', time: 1, onP: (p) => { film.a = p; film.s = 0.5 + p * 0.5; }, done: () => s.onSfx('sizzle') });
+    s.stage({ show: ['oil'], after: ['on'], until: ['oil'] });
+    s.stage({ show: [toolArt, 'out_tray'], after: all.filter((q) => !q.a).map((q) => `add_${q.id}`) });
     let cooking = 0;
     const heat = (d: number) => { const was = cooking; cooking += d; if (!was && cooking) s.onSfx('sizzleOn'); if (was && !cooking) s.onSfx('sizzleOff'); };
     const lifts: string[] = [];
-    all.forEach((it, i) => {
-      const at = { x: HOB.x + spots[i].x, y: HOB.y + spots[i].y };
-      const egg = it.raw === 'egg';
-      const src = egg ? { x: 250 + (i ? 82 : -82), y: 1460 } : { x: 250 + (all.length === 1 ? 0 : (i - (all.length - 1) / 2) * 108), y: 1470 + (i % 2 ? 26 : -14) };
-      const p = s.add(it.id, it.raw, src.x, src.y, egg ? 124 : it.w * (all.length > 1 ? 0.72 : 0.8), { drag: true, food: true, z: 20 + i, holdRot: 0 });
-      const face = (from: ArtName) => { p.art = from; p.mix = { art: it.cooked, p: 0 }; };
-      s.drag(`add_${it.id}`, { item: it.id, to: 'pan', needs: ['oil'], at: { ...at, w: egg ? 124 : it.w, rot: 0, z: 12 + i }, sfx: egg ? 'tap' : 'sizzle', done: () => { if (egg) { crack(s, p, i, { x: 120, y: 1262 }); p.art = 'egg_raw'; p.w = it.w; p.s = 0.3; s.tween(p, { s: 1 }, 0.35, { ease: Ease.back }); } s.onSfx('sizzle'); heat(1); face(p.art!); } });
-      const st = steamFrom(s, at, 120);
-      const dial = { x: at.x + (all.length > 1 ? 0 : 170), y: at.y - 150 };
-      const time = it.time ?? 3;
-      let last = `add_${it.id}`;
-      const cook = (id: string, needs: string, side: 0 | 1) => { s.wait(id, { needs: [needs], time, at: dial, onP: (k, dt) => { st(dt); p.mix = { art: it.cooked, p: it.flip ? k * 0.45 + side * 0.55 : k }; } }); last = id; };
-      cook(`cook_${it.id}`, last, 0);
-      if (it.flip) {
-        s.use(`flip_${it.id}`, { tool: toolArt, over: it.id, needs: [last], time: 0.22, tilt: toolArt === 'spatula' ? -20 : 12, sfx: 'flip', done: () => {
-          s.tween(p, { sy: 0, s: 1.25 }, 0.14, { done: () => { p.mix = { art: it.cooked, p: 0.55 }; s.tween(p, { sy: 1, s: 1 }, 0.24, { ease: Ease.back, done: () => { s.onSfx('sizzle'); s.fx.burst('drop', p, 8, '#f7d98a', 0.6); } }); } });
-        } });
-        cook(`cook2_${it.id}`, `flip_${it.id}`, 1);
-      }
-      extras.forEach((e, j) => {
-        if (i) return;
-        const q = s.add(`extra_${e}`, e, 120 + j * 6, 1240 + j * 10, 120, { drag: true, food: true, z: 24 + j, holdRot: 0 });
-        q.x = 112 + j * 196;
-        q.y = 1262;
-        q.w = e === 'butter' ? 116 : 140;
-        s.add(`dish_${e}`, 'dish_round', q.x, q.y + 6, 180, { z: 3 });
-        s.settle(q);
-        const spot = [{ x: -120, y: -110 }, { x: 120, y: 118 }, { x: 118, y: -118 }][j];
-        s.drag(`extra_${e}`, { item: q.id, to: 'pan', needs: [`flip_${it.id}`], sfx: 'sizzle', at: { x: HOB.x + spot.x, y: HOB.y + spot.y, w: e === 'butter' ? 104 : 150, z: 30 }, done: () => { s.fx.burst('star', q, 5, '#ffe9a8', 0.6); if (e === 'butter') { const m = s.add('melt', 'fx_butter_melt', q.x, q.y + 6, 60, { z: 11, flat: true }); s.tween(m, { w: 230 }, 2.2); s.tween(q, { w: 62 }, 2.2); } } });
+    // One kind of food at a time: it goes in, cooks and comes out before the next kind is on the table.
+    let prev = ['oil'];
+    items.forEach((kind, a) => {
+      const group = all.filter((q) => q.a === a), adds = group.map((q) => `add_${q.id}`), needs = prev;
+      const egg = kind.raw === 'egg', tray = `raw_tray${a}`, spots: V[] = group.length === 1 ? [{ x: 0, y: 0 }] : [{ x: -86, y: -26 }, { x: 84, y: 38 }];
+      s.add(tray, egg ? 'carton' : 'tray_rect', SIDE.x, SIDE.y, egg ? 380 : 400, { z: 3 });
+      if (egg) s.add('shell_dish', 'dish_round', 120, 1200, 180, { z: 3 });
+      group.forEach((it) => {
+        const b = it.b, i = all.indexOf(it), at = { x: HOB.x + spots[b].x, y: HOB.y + spots[b].y };
+        const src = egg ? { x: SIDE.x + (b ? 82 : -82), y: SIDE.y - 20 } : { x: SIDE.x + (b - (it.of - 1) / 2) * 140, y: SIDE.y - 10 + (it.of > 1 ? (b ? 20 : -20) : 0) };
+        const p = s.add(it.id, it.raw, src.x, src.y, egg ? 124 : Math.min(330, it.w * 0.9), { drag: true, food: true, z: 20 + i, holdRot: 0 });
+        s.drag(`add_${it.id}`, { item: it.id, to: 'pan', needs, at: { ...at, w: egg ? 124 : it.w, rot: 0, z: 12 + i }, sfx: egg ? 'tap' : 'sizzle', done: () => { if (egg) { crack(s, p, b, { x: 120, y: 1192 }); p.art = 'egg_raw'; p.w = it.w; p.s = 0.3; s.tween(p, { s: 1 }, 0.35, { ease: Ease.back }); } s.onSfx('sizzle'); heat(1); p.mix = { art: it.cooked, p: 0 }; } });
+        const st = steamFrom(s, at, 120), dial = { x: at.x + (it.of > 1 ? 0 : 170), y: at.y - 150 };
+        let last = `add_${it.id}`;
+        const cook = (id: string, side: 0 | 1) => { s.wait(id, { needs: [last], time: it.time ?? 3, at: dial, onP: (k, dt) => { st(dt); p.mix = { art: it.cooked, p: it.flip ? k * 0.45 + side * 0.55 : k }; } }); last = id; };
+        cook(`cook_${it.id}`, 0);
+        const done: string[] = [];
+        if (it.flip) {
+          s.use(`flip_${it.id}`, { tool: toolArt, over: it.id, needs: [last], time: 0.22, tilt: toolArt === 'spatula' ? -20 : 12, sfx: 'flip', done: () => {
+            s.tween(p, { sy: 0, s: 1.25 }, 0.14, { done: () => { p.mix = { art: it.cooked, p: 0.55 }; s.tween(p, { sy: 1, s: 1 }, 0.24, { ease: Ease.back, done: () => { s.onSfx('sizzle'); s.fx.burst('drop', p, 8, '#f7d98a', 0.6); } }); } });
+          } });
+          last = `flip_${it.id}`;
+          if (!i) {
+            let before = last;
+            extras.forEach((e, j) => {
+              const id = `extra_${e}`, q = s.add(id, e, SIDE.x, SIDE.y - 6, e === 'butter' ? 150 : 180, { drag: true, food: true, z: 24, holdRot: 0 });
+              s.add(`dish_${e}`, 'dish_round', SIDE.x, SIDE.y, 250, { z: 3 });
+              const spot = [{ x: -120, y: -110 }, { x: 120, y: 118 }, { x: 118, y: -118 }][j];
+              s.drag(id, { item: id, to: 'pan', needs: [before], sfx: 'sizzle', at: { x: HOB.x + spot.x, y: HOB.y + spot.y, w: e === 'butter' ? 104 : 150, z: 30 }, done: () => { s.fx.burst('star', q, 5, '#ffe9a8', 0.6); if (e === 'butter') { const m = s.add('melt', 'fx_butter_melt', q.x, q.y + 6, 60, { z: 11, flat: true }); s.tween(m, { w: 230 }, 2.2); s.tween(q, { w: 62 }, 2.2); } } });
+              s.stage({ show: [id, `dish_${e}`], after: [before], until: [id], clear: [`dish_${e}`] });
+              done.push(id);
+              before = id;
+            });
+          }
+          cook(`cook2_${it.id}`, 1);
+        }
+        const n = all.length, lift = `lift_${it.id}`;
+        s.scoop(lift, { tool: toolArt, item: it.id, to: 'out_tray', needs: [last, ...done], at: { x: 840 + (n > 1 ? (i - (n - 1) / 2) * (n > 2 ? 92 : 150) : 0), y: 1474 + (n > 2 ? (i % 2 ? 40 : -34) : 0), w: Math.min(it.w * (n > 1 ? 0.78 : 0.86), 330), z: 30 + i }, done: () => { heat(-1); p.mix = null; p.art = it.cooked; s.react('love'); s.fx.burst('star', p, 6, '#ffe08a'); } });
+        lifts.push(lift);
       });
-      const lift = `lift_${it.id}`;
-      const n = all.length;
-      s.scoop(lift, { tool: toolArt, item: it.id, to: 'out_tray', needs: [last, ...(i ? [] : extras.map((e) => `extra_${e}`))], at: { x: 840 + (n > 1 ? (i - (n - 1) / 2) * (n > 2 ? 92 : 150) : 0), y: 1474 + (n > 2 ? (i % 2 ? 40 : -34) : 0), w: Math.min(it.w * (n > 1 ? 0.78 : 0.86), 330), z: 30 + i }, done: () => { heat(-1); p.mix = null; p.art = it.cooked; s.react('love'); s.fx.burst('star', p, 6, '#ffe08a'); } });
-      lifts.push(lift);
+      s.stage({ show: [tray, ...group.map((q) => q.id), ...(egg ? ['shell_dish'] : [])], after: needs, until: adds, clear: [tray] });
+      prev = group.map((q) => `lift_${q.id}`);
     });
     power(s, 'off', false, lifts);
   });
@@ -363,11 +371,13 @@ export const season = (art: ArtName, w = 560) =>
     s.add('meat', art, 510, 700, w, { z: 5, zone: { dx: 0, dy: 0, rx: 0.42, ry: 0.42 } });
     const pep = s.add('fx_pepper', 'fx_pepper', 510, 700, w * 0.62, { z: 7, a: 0, flat: true, sy: 0.66 });
     const salt = s.add('fx_salt', 'fx_salt', 510, 700, w * 0.6, { z: 8, a: 0, flat: true, rot: 70, sy: 0.7 });
-    tool(s, 'pepper', 210, 1370, 170);
-    s.add('salt', 'salt', 520, 1390, 260, { z: 10, zone: { dx: 0, dy: -0.25, rx: 0.42, ry: 0.28 } });
-    tool(s, 'spoon', 850, 1400, 360, { rot: 0, holdRot: 0 });
+    tool(s, 'pepper', HERE.x, HERE.y - 20, 210);
+    s.add('salt', 'salt', 330, 1410, 290, { z: 10, zone: { dx: 0, dy: -0.25, rx: 0.42, ry: 0.28 } });
+    tool(s, 'spoon', 780, 1410, 370, { rot: 0, holdRot: 0 });
     s.use('pepper', { tool: 'pepper', over: 'meat', mode: 'shake', tilt: tilt('pepper'), time: 1.4, sfx: 'shake', onP: (p, tip) => { pep.a = p; s.fx.sprinkle(tip, '#4b2f27', 80, 8); } });
-    s.dip('salt', { tool: 'spoon', from: 'salt', loaded: 'spoon_salt', over: 'meat', mode: 'shake', tilt: tilt('spoon'), time: 1.3, onP: (p, tip) => { salt.a = p; s.fx.sprinkle(tip, '#ffffff', 80, 8); } });
+    s.dip('salt', { tool: 'spoon', from: 'salt', loaded: 'spoon_salt', over: 'meat', needs: ['pepper'], mode: 'shake', tilt: tilt('spoon'), time: 1.3, onP: (p, tip) => { salt.a = p; s.fx.sprinkle(tip, '#ffffff', 80, 8); } });
+    s.stage({ show: ['pepper'], after: [], until: ['pepper'] });
+    s.stage({ show: ['salt', 'spoon'], after: ['pepper'] });
     s.auto('yum', { needs: ['pepper', 'salt'], run: (done) => { s.react('love'); s.fx.burst('star', { x: 510, y: 700 }, 10, '#ffe08a'); done(); } });
   });
 
@@ -380,23 +390,24 @@ export const pot = (o: { items: PotItem[]; liquid: 'liquid_soup' | 'liquid_curry
     const c = { x: HOB.x, y: HOB.y + 6 };
     const liq = s.add('liquid', 'liquid_water', c.x, c.y, 400, { z: 7, a: 0, flat: true });
     liq.mix = { art: o.liquid, p: 0 };
-    tool(s, 'jug_water', 150, 520, 230);
-    tool(s, 'ladle', 140, 960, 160);
+    tool(s, 'jug_water', HERE.x, HERE.y, 300);
+    tool(s, 'ladle', HERE.x, HERE.y, 180);
+    s.stage({ show: ['jug_water'], after: [], until: ['water'] });
     s.use('water', { tool: 'jug_water', over: 'pot', tilt: tilt('jug_water'), stream: { color: '#8fd3ee', w: 26 }, time: 1.4, onP: (p) => { liq.a = Math.min(1, p * 1.6); liq.s = 0.55 + p * 0.45; }, done: () => s.onSfx('splash') });
     power(s, 'on', true, ['water']);
     s.wait('heat', { needs: ['on'], time: 0.8 });
     const all: (PotItem & { sauce?: boolean })[] = [...o.items, ...(o.flavour ? [{ art: o.flavour, sauce: true }] : []), ...(o.noodles ? [{ art: 'noodle_nest' as ArtName }] : [])];
-    const cols = all.length > 4 ? 3 : Math.min(all.length, 4), step = cols === 4 ? 256 : 320;
     const floats: Prop[] = [];
     const steam = steamFrom(s, { x: c.x, y: c.y - 60 }, 240);
     all.forEach((it, i) => {
-      const row = Math.floor(i / cols), x = (cols === 4 ? 156 : 540 - (cols - 1) * 160) + (i % cols) * step + (row ? 110 : 0), y = 1330 + row * 230;
-      s.add(`dish${i}`, 'dish_round', x, y, 226, { z: 3 });
+      const { x, y } = HERE, needs = [i ? `add${i - 1}` : 'heat'];
+      s.add(`dish${i}`, 'dish_round', x, y, 330, { z: 3 });
       const [aw, ah] = ART[it.art];
-      const p = s.add(`item${i}`, it.art, x, y - 8, Math.min(180, (150 * aw) / ah), { drag: true, food: true, z: 20 + i, holdRot: 0 });
+      const p = s.add(`item${i}`, it.art, x, y - 8, Math.min(250, (215 * aw) / ah), { drag: true, food: true, z: 20 + i, holdRot: 0 });
+      s.stage({ show: [`dish${i}`, p.id], after: needs, until: [`add${i}`], clear: [`dish${i}`] });
       s.drag(`add${i}`, {
-        item: p.id, to: 'pot', needs: it.sauce ? ['heat', ...all.flatMap((q, j) => (q !== it && q.art !== 'noodle_nest' ? [`add${j}`] : []))] : ['heat'], sfx: 'splash', pop: false,
-        at: { x: c.x + (hash(i + 3) - 0.5) * 150, y: c.y + (hash(i + 7) - 0.5) * 150, z: 12 },
+        item: p.id, to: 'pot', needs, sfx: 'splash', pop: false,
+        at: { w: Math.min(180, (150 * aw) / ah), x: c.x + (hash(i + 3) - 0.5) * 150, y: c.y + (hash(i + 7) - 0.5) * 150, z: 12 },
         done: () => {
           s.fx.burst('drop', p, 12, '#d6f3fb');
           s.fx.spawn('ring', p, { size: 190, life: 0.7 });
@@ -416,6 +427,7 @@ export const pot = (o: { items: PotItem[]; liquid: 'liquid_soup' | 'liquid_curry
     });
     const added = all.map((_, i) => `add${i}`);
     let spin = 0;
+    s.stage({ show: ['ladle'], after: added, until: ['stir'] });
     s.use('stir', {
       tool: 'ladle', over: 'pot', mode: 'stir', travel: 3000, needs: added,
       onP: (p, _tip, dt, moved) => {
@@ -438,26 +450,30 @@ export const mix = () =>
     const flour = s.add('pile', 'flour_pile', 540, 720, 400, { z: 4, a: 0, flat: true });
     const milk = s.add('pool', 'milk_pool', 540, 720, 520, { z: 3, a: 0, flat: true });
     const batter = s.add('batter', 'batter_mix', 540, 706, 590, { z: 9, a: 0, flat: true });
-    tool(s, 'flour', 150, 1360, 250);
-    s.add('carton', 'carton', 480, 1420, 330, { z: 3 });
-    tool(s, 'milk', 800, 1360, 190);
-    tool(s, 'whisk', 975, 1360, 150);
-    s.add('shell_dish', 'dish_round', 480, 1620, 190, { z: 3 });
+    tool(s, 'flour', HERE.x, HERE.y, 300);
+    s.add('carton', 'carton', HERE.x, HERE.y, 420, { z: 3 });
+    tool(s, 'milk', HERE.x, HERE.y, 220);
+    tool(s, 'whisk', HERE.x, HERE.y, 180);
+    s.add('shell_dish', 'dish_round', 160, 1330, 200, { z: 3 });
     s.use('flour', { tool: 'flour', over: 'bowl', mode: 'shake', tilt: tilt('flour'), time: 1.4, sfx: 'shake', onP: (p, tip) => { flour.a = Math.min(1, p * 2); flour.s = 0.35 + p * 0.65; s.fx.sprinkle(tip, '#fffaf0', 90, 12); } });
     for (const i of [0, 1]) {
-      const e = s.add(`egg${i}`, 'egg', 409 + i * 142, 1396, 112, { drag: true, food: true, z: 20 + i, holdRot: 0 });
-      s.drag(`egg${i}`, { item: e.id, to: 'bowl', needs: ['flour'], sfx: 'tap', at: { x: 450 + i * 190, y: 690 + i * 60, z: 11 }, done: () => { crack(s, e, i, { x: 480, y: 1610 }); e.art = 'egg_yolks'; e.w = 170; e.z = 6; s.pop(e, 0.3); } });
+      const e = s.add(`egg${i}`, 'egg', HERE.x - 90 + i * 180, HERE.y - 28, 138, { drag: true, food: true, z: 20 + i, holdRot: 0 });
+      s.drag(`egg${i}`, { item: e.id, to: 'bowl', needs: ['flour'], sfx: 'tap', at: { x: 450 + i * 190, y: 690 + i * 60, z: 11 }, done: () => { crack(s, e, i, { x: 160, y: 1322 }); e.art = 'egg_yolks'; e.w = 170; e.z = 6; s.pop(e, 0.3); } });
     }
-    s.use('milk', { tool: 'milk', over: 'bowl', tilt: tilt('milk'), needs: ['flour'], stream: { color: '#ffffff', w: 22 }, time: 1.3, onP: (p) => { milk.a = Math.min(1, p * 1.5); milk.s = 0.5 + p * 0.5; } });
+    s.use('milk', { tool: 'milk', over: 'bowl', tilt: tilt('milk'), needs: ['egg0', 'egg1'], stream: { color: '#ffffff', w: 22 }, time: 1.3, onP: (p) => { milk.a = Math.min(1, p * 1.5); milk.s = 0.5 + p * 0.5; } });
+    s.stage({ show: ['flour'], after: [], until: ['flour'] });
+    s.stage({ show: ['carton', 'egg0', 'egg1', 'shell_dish'], after: ['flour'], until: ['egg0', 'egg1'], clear: ['carton'] });
+    s.stage({ show: ['milk'], after: ['egg0', 'egg1'], until: ['milk'] });
+    s.stage({ show: ['whisk'], after: ['milk'] });
     s.use('whisk', { tool: 'whisk', over: 'bowl', mode: 'stir', travel: 4200, needs: ['egg0', 'egg1', 'milk'], onP: (p) => { batter.a = Math.min(1, p * 1.3); batter.rot = p * 200; }, done: () => { s.react('love'); s.fx.burst('star', { x: 540, y: 700 }, 10, '#ffe08a'); } });
   });
 
 /* ───────── 7b. salad bowl ───────── */
-/** Tip every dish into the bowl, open the corn, season, squeeze, toss. Seasoning before the vegetables is a mistake. */
+/** Tip every dish into the bowl, open the corn, season, squeeze, toss. One thing at a time, always from the same spot. */
 export const toss = (...veg: { art: ArtName; w: number }[]) =>
   def('toss', 'Everything into the bowl!', (s) => {
     s.bg = 'bg_wood';
-    const B = { x: 540, y: 590 };
+    const B = { x: 540, y: 660 };
     s.add('bowl', 'bowl_mix', B.x, B.y, 660, { z: 1, zone: { dx: 0, dy: 0, rx: 0.36, ry: 0.36 } });
     const heaps: Prop[] = [], poured: string[] = [];
     const heap = (id: string, art: ArtName, i: number, w: number) => {
@@ -467,27 +483,30 @@ export const toss = (...veg: { art: ArtName; w: number }[]) =>
     };
     const fall = (h: Prop) => (p: number) => { h.a = Math.min(1, p * 2); h.s = 0.4 + p * 0.6; };
     veg.forEach((v, i) => {
-      const x = 540 + (i - (veg.length - 1) / 2) * 250, plate = `plate${i}`, h = heap(v.art, v.art, i, v.w * 1.25);
-      s.add(`rest${i}`, 'dish_round', x, 1290, 232, { z: 2, a: 0.45, flat: true });
-      s.add(plate, 'dish_round', x, 1290, 232, { drag: true, z: 20 + i * 2, holdRot: 0 });
-      const food = s.add(`veg${i}`, v.art, x, 1284, v.w, { z: 21 + i * 2, flat: true });
+      const { x, y } = HERE, plate = `plate${i}`, h = heap(v.art, v.art, i, v.w * 1.25);
+      s.add(plate, 'dish_round', x, y, 330, { drag: true, z: 20 + i * 2, holdRot: 0 });
+      const food = s.add(`veg${i}`, v.art, x, y - 6, v.w * 1.4, { z: 21 + i * 2, flat: true });
       s.attach(food.id, plate);
-      s.use(`tip${i}`, { tool: plate, over: 'bowl', tilt: -48, time: 0.45, sfx: 'shake', icon: v.art, onP: (p) => { fall(h)(p); food.a = 1 - p; }, done: () => { s.onSfx('place'); s.pop(s.get('bowl'), 0.03); food.hidden = true; s.get(plate).drag = false; } });
+      s.stage({ show: [plate, food.id], after: poured.slice(-1), until: [`tip${i}`] });
+      s.use(`tip${i}`, { tool: plate, over: 'bowl', needs: poured.slice(-1), tilt: -48, time: 0.45, sfx: 'shake', icon: v.art, onP: (p) => { fall(h)(p); food.a = 1 - p; }, done: () => { s.onSfx('place'); s.pop(s.get('bowl'), 0.03); food.hidden = true; s.get(plate).drag = false; } });
       poured.push(`tip${i}`);
     });
-    const can = tool(s, 'corn_can_open', 150, 560, 190);
+    const can = tool(s, 'corn_can_open', HERE.x, HERE.y, 260);
     can.art = 'corn_can';
     const corn = heap('corn', 'corn_heap', veg.length, 220);
-    s.tap('open', { on: can.id, sfx: 'pop', done: () => { can.art = 'corn_can_open'; s.fx.burst('star', { x: can.x, y: can.y - 110 }, 5, '#ffe08a', 0.7); } });
+    s.stage({ show: [can.id], after: poured.slice(-1), until: ['corn'] });
+    s.tap('open', { on: can.id, needs: poured.slice(-1), sfx: 'pop', done: () => { can.art = 'corn_can_open'; s.fx.burst('star', { x: can.x, y: can.y - 110 }, 5, '#ffe08a', 0.7); } });
     s.use('corn', { tool: can.id, over: 'bowl', needs: ['open'], tilt: tilt('corn_can_open'), time: 0.9, sfx: 'shake', onP: (p, tip) => { fall(corn)(p); s.fx.sprinkle(tip, '#ffd95c', 60, 14); }, done: () => { can.art = 'corn_can_empty'; can.drag = false; } });
-    poured.push('corn');
-    s.add('salt', 'salt', 150, 920, 190, { z: 10, zone: { dx: 0, dy: -0.25, rx: 0.42, ry: 0.28 } });
-    tool(s, 'spoon', 860, 985, 300, { holdRot: 0 });
-    tool(s, 'wood_spoon', 968, 610, 142);
+    s.add('salt', 'salt', 330, 1420, 280, { z: 10, zone: { dx: 0, dy: -0.25, rx: 0.42, ry: 0.28 } });
+    tool(s, 'spoon', 780, 1420, 360, { holdRot: 0 });
+    tool(s, 'wood_spoon', HERE.x, HERE.y, 170);
+    s.stage({ show: ['salt', 'spoon'], after: ['corn'], until: ['salt'] });
     const salt = s.add('fx_salt', 'fx_salt', B.x, B.y, 340, { z: 14, a: 0, flat: true });
-    s.dip('salt', { tool: 'spoon', from: 'salt', loaded: 'spoon_salt', over: 'bowl', needs: [...poured], mode: 'shake', tilt: tilt('spoon'), time: 1, onP: (p, tip) => { salt.a = p; s.fx.sprinkle(tip, '#ffffff', 80, 8); }, done: () => s.react('love') });
-    s.add('lemon_dish', 'dish_round', 540, 1560, 220, { z: 2 });
-    s.add('lemon', 'lemon_half', 540, 1552, 150, { drag: true, z: 30, holdRot: 0 });
+    s.dip('salt', { tool: 'spoon', from: 'salt', loaded: 'spoon_salt', over: 'bowl', needs: ['corn'], mode: 'shake', tilt: tilt('spoon'), time: 1, onP: (p, tip) => { salt.a = p; s.fx.sprinkle(tip, '#ffffff', 80, 8); }, done: () => s.react('love') });
+    s.add('lemon_dish', 'dish_round', HERE.x, HERE.y, 300, { z: 2 });
+    s.add('lemon', 'lemon_half', HERE.x, HERE.y - 8, 200, { drag: true, z: 30, holdRot: 0 });
+    s.stage({ show: ['lemon', 'lemon_dish'], after: ['salt'], until: ['lemon'], clear: ['lemon_dish'] });
+    s.stage({ show: ['wood_spoon'], after: ['lemon'] });
     let squeeze = 0;
     s.use('lemon', { tool: 'lemon', over: 'bowl', needs: ['salt'], mode: 'shake', time: 1.1, away: true, sfx: 'squeeze', onP: (_p, tip, dt) => { s.get('lemon').sy = 0.86 + Math.sin(s.time * 16) * 0.12; if ((squeeze += dt) > 0.05) { squeeze = 0; s.fx.spawn('drop', { x: tip.x + (Math.random() - 0.5) * 60, y: tip.y + 60 }, { vy: 260, g: 700, life: 0.35, size: 11, color: '#ffe168' }); } } });
     const mixed = s.add('mixed', 'salad_mix', B.x, B.y, 440, { z: 16, a: 0, flat: true });
@@ -503,13 +522,16 @@ export const griddle = (n = 3) =>
   def('griddle', 'Pour, wait for bubbles, then flip!', (s) => {
     stove(s);
     panOnHob(s);
-    tool(s, 'jug_batter', 150, 900, 220);
-    tool(s, 'spatula', 500, 1430, 160);
-    s.add('butter', 'butter', 200, 1420, 200, { drag: true, z: 20, holdRot: 0 });
+    tool(s, 'jug_batter', 210, 1430, 270);
+    tool(s, 'spatula', 510, 1430, 160);
+    s.add('butter', 'butter', 210, 1430, 230, { drag: true, z: 20, holdRot: 0 });
     s.add('out', 'plate', 820, 1450, 440, { z: 3 });
     const film = s.add('film', 'fx_oil', HOB.x, HOB.y, 320, { z: 7, a: 0, flat: true });
     power(s, 'on', true, ['pan']);
     s.drag('butter', { item: 'butter', to: 'pan', strict: false, needs: ['on'], sfx: 'sizzle', at: { ...HOB, w: 110, z: 9 }, done: (p) => { s.tween(p, { a: 0, w: 60 }, 1); s.tween(film, { a: 1 }, 1); } });
+    s.stage({ show: ['butter'], after: ['on'] });
+    s.stage({ show: ['jug_batter'], after: ['butter'], until: [`pour${n - 1}`] });
+    s.stage({ show: ['spatula', 'out'], after: ['pour0'] });
     let prev = 'butter';
     for (let i = 0; i < n; i++) {
       const p = s.add(`cake${i}`, 'batter', HOB.x, HOB.y, 300, { z: 12 + i, a: 0, s: 0.2, rot: i * 50 });
@@ -531,14 +553,17 @@ export const roll = () =>
     s.bg = 'bg_wood';
     const X = 540, Y = 690, top = 330, bottom = 1050;
     s.add('mat', 'mat', X, Y, 860, { z: 2, zone: { dx: 0, dy: 0, rx: 0.46, ry: 0.46 } });
-    s.add('nori', 'nori', 200, 1360, 300, { drag: true, food: true, z: 20, holdRot: 0 });
-    s.add('rice', 'rice_ball', 520, 1360, 260, { drag: true, food: true, z: 20, holdRot: 0 });
+    s.add('nori', 'nori', HERE.x, HERE.y, 380, { drag: true, food: true, z: 20, holdRot: 0 });
+    s.add('rice', 'rice_ball', HERE.x, HERE.y, 320, { drag: true, food: true, z: 20, holdRot: 0 });
     s.drag('nori', { item: 'nori', to: 'mat', at: { x: X, y: Y, w: 720, z: 5 } });
     s.drag('rice', { item: 'rice', to: 'mat', needs: ['nori'], at: { x: X, y: Y + 30, z: 7 }, done: (p) => { p.art = 'rice_flat'; p.w = 200; s.tween(p, { w: 660 }, 0.5, { ease: Ease.back }); s.fx.burst('crumb', p, 10, '#ffffff'); } });
+    s.stage({ show: ['rice'], after: ['nori'] });
     const strips = ['strip_egg', 'strip_carrot', 'strip_cucumber'] as const;
     strips.forEach((a, i) => {
-      s.add(a, a, 850, 1290 + i * 74, 390, { drag: true, food: true, z: 22 + i });
-      s.drag(a, { item: a, to: 'mat', needs: ['rice'], at: { x: X, y: Y + 60 + i * 58, w: 620, z: 10 + i } });
+      const needs = [i ? strips[i - 1] : 'rice'];
+      s.add(a, a, HERE.x, HERE.y, 520, { drag: true, food: true, z: 22 + i });
+      s.stage({ show: [a], after: needs });
+      s.drag(a, { item: a, to: 'mat', needs, at: { x: X, y: Y + 60 + i * 58, w: 620, z: 10 + i } });
     });
     const roller = s.add('roller', 'mat_rolled', X, bottom + 20, 860, { z: 40, a: 0, zone: { dx: 0, dy: 0, rx: 0.5, ry: 1 } });
     s.auto('ready', { needs: [...strips], run: (done) => { s.tween(roller, { a: 1 }, 0.25, { done }); } });
@@ -609,15 +634,19 @@ export const blend = (items: ArtName[]) =>
     s.add('btn', 'btn_blend', X - 20, Y + 312, 118, { z: 8, flat: true });
     s.add('lid', 'blender_lid', 160, 400, 290, { drag: true, z: 30, holdRot: 0 });
     s.add('glass', 'glass_empty', 170, 1090, 240, { z: 10, zone: { dx: 0, dy: -0.35, rx: 0.5, ry: 0.4 } });
-    tool(s, 'milk', 930, 1370, 190);
+    tool(s, 'milk', HERE.x, HERE.y, 210);
     items.forEach((a, i) => {
-      const x = 160 + (i % 3) * 262 + (i > 2 ? 131 : 0), y = 1390 + Math.floor(i / 3) * 232;
-      s.add(`dish${i}`, 'dish_round', x, y, 226, { z: 3 });
-      const p = s.add(`in${i}`, a, x, y - 8, 166, { drag: true, food: true, z: 40 + i, holdRot: 0 });
-      s.drag(`in${i}`, { item: p.id, to: 'blender_jar', sfx: 'tap', at: { x: X - 20 + (i % 2 ? 62 : -62), y: Y + 120 - Math.floor(i / 2) * 110, w: 150, rot: i * 40, z: 9 + i }, done: () => { p.home.z = 9 + i; s.attach(p.id, 'blender_jar'); } });
+      const { x, y } = HERE, needs = i ? [`in${i - 1}`] : [];
+      s.add(`dish${i}`, 'dish_round', x, y, 320, { z: 3 });
+      const p = s.add(`in${i}`, a, x, y - 8, 230, { drag: true, food: true, z: 40 + i, holdRot: 0 });
+      s.stage({ show: [`dish${i}`, p.id], after: needs, until: [`in${i}`], clear: [`dish${i}`] });
+      s.drag(`in${i}`, { item: p.id, to: 'blender_jar', needs, sfx: 'tap', at: { x: X - 20 + (i % 2 ? 62 : -62), y: Y + 120 - Math.floor(i / 2) * 110, w: 150, rot: i * 40, z: 9 + i }, done: () => { p.home.z = 9 + i; s.attach(p.id, 'blender_jar'); } });
     });
     const ins = items.map((_, i) => `in${i}`);
-    s.use('milk', { tool: 'milk', over: 'blender_jar', tilt: tilt('milk'), stream: { color: '#ffffff', w: 22 }, time: 1.3, onP: (p) => { fill = p * 0.62; } });
+    s.stage({ show: ['milk'], after: ins, until: ['milk'] });
+    s.stage({ show: ['lid'], after: ['milk'] });
+    s.stage({ show: ['glass'], after: ['lid_off'] });
+    s.use('milk', { tool: 'milk', over: 'blender_jar', needs: ins, tilt: tilt('milk'), stream: { color: '#ffffff', w: 22 }, time: 1.3, onP: (p) => { fill = p * 0.62; } });
     const lidAt = { x: X - 18, y: Y - 356 };
     s.drag('lid', { item: 'lid', to: { ...lidAt, rx: 230, ry: 120 }, strict: false, needs: [...ins, 'milk'], sfx: 'knife', at: { ...lidAt, w: 390, z: 30 } });
     s.tap('button', { on: 'btn', needs: ['lid'], sfx: 'knob', done: () => { s.get('btn').art = 'btn_blend_on'; s.onSfx('blendOn'); whirl = 1; } });
@@ -636,12 +665,18 @@ interface Layer { art: string; x: number; y: number; w: number; rot?: number; s:
 export const DISHES = dishData as Record<DishName, { base: string; layers: Layer[] }>;
 const ladled = (a: string) => a.startsWith('liquid_') || a === 'curry_pour';
 
+const BACKDROP: Partial<Record<DishName, ArtName>> = {
+  salad: 'bg_mint', smoothie: 'bg_mint', fruit: 'bg_mint', greens: 'bg_mint', onigiri: 'bg_mint', picnic: 'bg_mint', avotoast: 'bg_mint',
+  bento: 'bg_gingham_blue', kimbap: 'bg_gingham_blue', ramen: 'bg_gingham_blue', chowder: 'bg_gingham_blue', capycakes: 'bg_gingham_blue', steakbowl: 'bg_gingham_blue',
+};
+
+/** Only the ingredient whose turn it is stands in front of the plate; the next one comes when it has been used up. */
 export const assemble = (dish: DishName, o: { plates?: number } = {}) =>
   def('plate', 'Now make it beautiful!', (s) => {
-    s.bg = dish === 'salad' || dish === 'smoothie' ? 'bg_mint' : dish === 'bento' || dish === 'kimbap' || dish === 'ramen' ? 'bg_gingham_blue' : 'bg_gingham';
+    s.bg = BACKDROP[dish] ?? 'bg_gingham';
     const { base, layers } = DISHES[dish];
     const count = o.plates ?? 1, baseW = ART[base as ArtName][0];
-    const K = count > 1 ? 1.06 : dish === 'bento' ? 1.16 : dish === 'smoothie' ? 1.35 : 1.52;
+    const K = count > 1 ? 1.06 : base === 'bento' ? 1.16 : dish === 'smoothie' ? 1.35 : 1.52;
     const centers: V[] = count > 1 ? [{ x: 278, y: 560 }, { x: 802, y: 560 }] : [{ x: 540, y: dish === 'smoothie' ? 740 : 620 }];
     if (dish === 'salad') s.add('napkin', 'napkin_big', centers[0].x, centers[0].y, 1000, { z: 0, flat: true });
     centers.forEach((c, i) => s.add(`base${i}`, base as ArtName, c.x, c.y + (dish === 'smoothie' ? 110 : 0), baseW * K * (dish === 'smoothie' ? 1.7 : 1), { z: 1 }));
@@ -654,19 +689,16 @@ export const assemble = (dish: DishName, o: { plates?: number } = {}) =>
     });
     groups.sort((a, b) => a.s - b.s);
     groups.forEach((g, gi) => { g.ids = Array.from({ length: g.list.length * count }, (_, i) => `g${gi}_${i}`); });
-    const before = (st: number) => groups.filter((g) => g.s < st).flatMap((g) => g.ids);
-    // One little dish per ingredient; the same ingredient shares a dish.
-    const arts = [...new Set(groups.map((g) => g.art))];
-    const cols = arts.length <= 3 ? 3 : 4, gap = cols === 3 ? 330 : 256, firstY = arts.length <= cols ? 1330 : 1230;
-    const spot = (a: ArtName) => { const i = arts.indexOf(a), row = Math.floor(i / cols), inRow = Math.min(cols, arts.length - row * cols); return { x: 540 + ((i % cols) - (inRow - 1) / 2) * gap, y: firstY + row * 245 }; };
-    const seen: Record<string, number> = {};
     const slotOf = (g: Group): Slot[] => centers.flatMap((c) => g.list.map((l, i) => ({ x: c.x + l.x * K, y: c.y + l.y * K, w: l.w * K, rot: l.rot ?? 0, z: g.z[i], rx: Math.max(90, l.w * K * 0.5), ry: Math.max(90, l.w * K * 0.45) })));
-    groups.forEach((g) => {
-      const at = spot(g.art), needs = before(g.s), slots = slotOf(g);
+    const HAND: V = { x: HERE.x, y: HERE.y - 10 };
+    groups.forEach((g, gi) => {
+      const at = HAND, needs = gi ? groups[gi - 1].ids : [], slots = slotOf(g);
+      const turn = (show: string[], clear?: string[]) => s.stage({ show, after: needs, until: g.ids, clear });
       if (ladled(g.art)) {
-        s.add('stock', 'pot', at.x, at.y, 260, { z: 3, zone: { dx: 0, dy: 0, rx: 0.4, ry: 0.4 } });
-        s.add('stock_in', g.art === 'curry_pour' ? 'liquid_curry' : g.art, at.x, at.y + 2, 164, { z: 4, flat: true });
-        tool(s, 'ladle', at.x + 66, at.y + 20, 104, { z: 30, rot: 24 });
+        s.add('stock', 'pot', at.x, at.y, 380, { z: 3, zone: { dx: 0, dy: 0, rx: 0.4, ry: 0.4 } });
+        s.add('stock_in', g.art === 'curry_pour' ? 'liquid_curry' : g.art, at.x, at.y + 3, 240, { z: 4, flat: true });
+        tool(s, 'ladle', at.x + 100, at.y + 30, 150, { z: 30, rot: 24 });
+        turn(['stock', 'stock_in', 'ladle']);
         const sl = slots[0];
         const p = s.add(g.ids[0], g.art, sl.x, sl.y, sl.w!, { z: sl.z, a: 0, flat: g.art !== 'curry_pour', rot: sl.rot ?? 0 });
         s.dip(g.ids[0], { tool: 'ladle', from: 'stock', loaded: 'ladle', over: 'base0', needs, tilt: tilt('ladle'), time: 1.3, sfx: 'pour', loadSfx: 'splash', stream: { color: g.art === 'curry_pour' ? '#b8662a' : '#f2b45a', w: 26 }, onP: (k) => { p.a = Math.min(1, k * 2); p.s = 0.3 + k * 0.7; }, done: () => s.pop(p, 0.05) });
@@ -675,33 +707,35 @@ export const assemble = (dish: DishName, o: { plates?: number } = {}) =>
       if (g.art === 'salad_mix') {
         // The whole mixing bowl is tipped over the plate.
         const sl = slots[0], p = s.add(g.ids[0], g.art, sl.x, sl.y, sl.w!, { z: sl.z, a: 0, flat: true });
-        s.add('mix_bowl', 'bowl_mix', at.x, at.y, 272, { drag: true, z: 40, holdRot: 0 });
-        const full = s.add('mix_in', g.art, at.x, at.y - 4, 180, { z: 41, flat: true });
+        s.add('mix_bowl', 'bowl_mix', at.x, at.y, 390, { drag: true, z: 40, holdRot: 0 });
+        const full = s.add('mix_in', g.art, at.x, at.y - 6, 258, { z: 41, flat: true });
         s.attach('mix_in', 'mix_bowl');
+        turn(['mix_bowl', 'mix_in']);
         s.use(g.ids[0], { tool: 'mix_bowl', over: 'base0', needs, tilt: -44, time: 0.8, sfx: 'shake', icon: g.art, onP: (k) => { p.a = Math.min(1, k * 2); p.s = 0.4 + k * 0.6; full.a = 1 - k; }, done: () => { full.hidden = true; s.get('mix_bowl').drag = false; s.pop(p, 0.06); s.react('love'); } });
         return;
       }
       if (g.art === 'sauce_zigzag') {
-        tool(s, 'mayo', at.x, at.y, 150);
+        tool(s, 'mayo', at.x, at.y, 190);
+        turn(['mayo']);
         const sl = slots[0], p = s.add(g.ids[0], g.art, sl.x, sl.y, sl.w!, { z: sl.z, a: 0, flat: true });
         s.use(g.ids[0], { tool: 'mayo', over: 'base0', needs, tilt: tilt('mayo'), time: 1.5, sfx: 'squeeze', stream: { color: '#fff6e0', w: 13 }, onP: (k) => { p.a = 1; p.clipX = sl.x + (k - 0.5) * sl.w!; }, done: () => { p.clipX = null; } });
         return;
       }
       if (g.art === 'honey_drip') {
-        tool(s, 'honey', at.x, at.y, 170);
+        tool(s, 'honey', at.x, at.y, 215);
+        turn(['honey']);
         const sl = slots[0], p = s.add(g.ids[0], g.art, sl.x, sl.y, sl.w!, { z: sl.z, a: 0, flat: true });
         s.use(g.ids[0], { tool: 'honey', over: 'base0', needs, tilt: tilt('honey'), time: 1.3, sfx: 'squeeze', stream: { color: '#f6b73f', w: 15 }, onP: (k) => { p.a = Math.min(1, k * 2); p.s = 0.3 + k * 0.7; } });
         return;
       }
-      if (!seen[g.art]) s.add(`src_${g.art}`, 'dish_round', at.x, at.y, 228, { z: 2 });
-      const [aw, ah] = ART[g.art];
-      const w = Math.min(176, (160 * aw) / ah);
-      g.ids.forEach((id, i) => {
-        const j = (seen[g.art] = (seen[g.art] ?? 0) + 1) - 1, total = groups.filter((q) => q.art === g.art).reduce((a, q) => a + q.ids.length, 0);
-        const spread = total > 1 ? Math.min(22, 60 / total) : 0;
-        s.add(id, g.art, at.x + (j - (total - 1) / 2) * spread, at.y - 8 - (j - (total - 1) / 2) * spread * 0.6, w, { drag: true, food: true, z: 40 - j, rot: total > 1 ? (j % 2 ? 7 : -7) : 0, holdRot: 0 });
+      const src = `src${gi}`, [aw, ah] = ART[g.art], total = g.ids.length;
+      s.add(src, 'dish_round', at.x, at.y, 330, { z: 2 });
+      const w = Math.min(250, (225 * aw) / ah), spread = total > 1 ? Math.min(30, 84 / total) : 0;
+      g.ids.forEach((id, j) => {
+        s.add(id, g.art, at.x + (j - (total - 1) / 2) * spread, at.y - 10 - (j - (total - 1) / 2) * spread * 0.6, w, { drag: true, food: true, z: 40 - j, rot: total > 1 ? (j % 2 ? 7 : -7) : 0, holdRot: 0 });
         s.drag(id, { item: id, slots, needs, strict: false, icon: g.art, sfx: 'place', done: (p) => { s.fx.burst('star', p, 3, '#ffe9a8', 0.6); } });
       });
+      turn([src, ...g.ids], [src]);
     });
     const all = groups.flatMap((g) => g.ids);
     s.auto('tada', { needs: all, run: (done) => { s.after(0.25, () => { s.react('love'); for (const c of centers) s.fx.burst('star', c, 10, '#ffe08a', 1.3); s.onSfx('clear'); done(); }); } });
@@ -735,42 +769,45 @@ export const serve = (dish: DishName, utensils: 'fork' | 'chopsticks' | 'spoon' 
 
     // 2. The guest, the plate and a tray with the rest slide in.
     const tallDish = dish === 'smoothie', art = `dish_${dish}` as ArtName;
-    const dishW = (dish === 'bento' ? 470 : tallDish ? 280 : 360) * 1.06;
+    const dishW = (DISHES[dish].base === 'bento' ? 470 : tallDish ? 280 : 360) * 1.06;
     const enter: Prop[] = [], below: Prop[] = [];
     const later = (list: Prop[], p: Prop) => { p.hidden = true; list.push(p); return p; };
     later(enter, s.add('dish', art, 540, tallDish ? 1190 : 1250, dishW, { z: 21 }));
     const glass = tallDish ? null : later(enter, s.add('glass', 'juice_empty', 122, 1130, 138, { z: 22, zone: { dx: 0, dy: -0.1, rx: 0.6, ry: 0.5 } }));
     later(below, s.add('tray', 'serve_tray', 590, 1640, 760, { z: 8 }));
     const spots: { id: string; art: ArtName; w: number; from: V; to: V; toW: number }[] = [];
-    if (utensils === 'fork') spots.push({ id: 'fork', art: 'fork', w: 62, from: { x: 350, y: 1630 }, to: { x: 262, y: 1250 }, toW: 74 }, { id: 'knife', art: 'table_knife', w: 58, from: { x: 480, y: 1630 }, to: { x: 812, y: 1290 }, toW: 70 });
-    if (utensils === 'chopsticks') spots.push({ id: 'sticks', art: 'chopsticks', w: 76, from: { x: 400, y: 1630 }, to: { x: 842, y: 1290 }, toW: 84 });
-    if (utensils === 'spoon') spots.push({ id: 'spoon', art: 'table_spoon', w: 74, from: { x: 400, y: 1630 }, to: { x: 822, y: 1290 }, toW: 84 });
+    if (utensils === 'fork') spots.push({ id: 'fork', art: 'fork', w: 62, from: { x: 590, y: 1630 }, to: { x: 262, y: 1250 }, toW: 74 }, { id: 'knife', art: 'table_knife', w: 58, from: { x: 590, y: 1630 }, to: { x: 812, y: 1290 }, toW: 70 });
+    if (utensils === 'chopsticks') spots.push({ id: 'sticks', art: 'chopsticks', w: 76, from: { x: 590, y: 1630 }, to: { x: 842, y: 1290 }, toW: 84 });
+    if (utensils === 'spoon') spots.push({ id: 'spoon', art: 'table_spoon', w: 74, from: { x: 590, y: 1630 }, to: { x: 822, y: 1290 }, toW: 84 });
     if (tallDish) spots.push({ id: 'berry', art: 'strawberry', w: 130, from: { x: 590, y: 1620 }, to: { x: 800, y: 1290 }, toW: 130 });
-    if (glass) later(below, tool(s, 'jug_juice', utensils === 'none' ? 590 : 780, 1610, 210, { z: 24 }));
-    const ghosts = spots.map((q) => {
-      const ghost = s.add(`ghost_${q.id}`, q.art, q.to.x, q.to.y, q.toW, { z: 9, ghost: true, flat: true, hidden: true });
-      later(below, s.add(q.id, q.art, q.from.x, q.from.y, q.w, { z: 24, drag: true }));
-      return ghost;
+    // The drink first, then the cutlery, one piece at a time.
+    const turnOf = (i: number) => [i ? spots[i - 1].id : glass ? 'drink' : 'enter'];
+    if (glass) tool(s, 'jug_juice', 590, 1610, 210, { z: 24 });
+    if (glass) s.stage({ show: ['jug_juice'], after: ['enter'], until: ['drink'] });
+    spots.forEach((q, i) => {
+      s.add(`ghost_${q.id}`, q.art, q.to.x, q.to.y, q.toW, { z: 9, ghost: true, flat: true });
+      s.add(q.id, q.art, q.from.x, q.from.y, q.w, { z: 24, drag: true });
+      s.stage({ show: [q.id, `ghost_${q.id}`], after: turnOf(i) });
     });
     s.auto('enter', {
       needs: ['cloth'], run: (done) => {
         s.tween(capy, { x: 548 }, 0.6, { ease: Ease.back });
         for (const p of enter) { p.hidden = false; p.x += 1000; s.tween(p, { x: p.home.x }, 0.55, { delay: 0.1 }); }
         for (const p of below) { p.hidden = false; p.y += 900; s.tween(p, { y: p.home.y }, 0.5, { delay: 0.25 }); }
-        s.after(0.85, () => { for (const q of ghosts) q.hidden = false; done(); });
+        s.after(0.85, done);
       },
     });
 
     // 3. Pour the drink and lay the table.
     if (glass) s.use('drink', { tool: 'jug_juice', over: 'glass', needs: ['enter'], tilt: tilt('jug_juice'), time: 1.1, stream: { color: '#ffb74d', w: 17 }, onP: (p) => { glass.mix = { art: 'glass_juice', p }; }, done: () => { glass.mix = null; glass.art = 'glass_juice'; s.pop(glass); s.react('love'); } });
-    for (const q of spots) s.drag(q.id, { item: q.id, needs: ['enter'], to: { ...q.to, rx: 110, ry: 170 }, strict: false, at: { ...q.to, w: q.toW, z: 24 }, sfx: 'place', done: () => { s.get(`ghost_${q.id}`).hidden = true; } });
+    spots.forEach((q, i) => s.drag(q.id, { item: q.id, needs: turnOf(i), to: { ...q.to, rx: 110, ry: 170 }, strict: false, at: { ...q.to, w: q.toW, z: 24 }, sfx: 'place', done: () => { s.get(`ghost_${q.id}`).hidden = true; } }));
 
     // 4. Eat, then celebrate.
     let eating = false;
     s.auto('eat', {
       needs: ['enter', ...(glass ? ['drink'] : []), ...spots.map((q) => q.id)], run: (done) => {
         eating = true;
-        for (const p of below) if (!spots.some((q) => q.id === p.id)) s.tween(p, { y: p.home.y + 900 }, 0.45, { ease: Ease.in });
+        for (const p of below) s.tween(p, { y: p.home.y + 900 }, 0.45, { ease: Ease.in });
         for (let i = 0; i < 6; i++) s.after(0.2 + i * 0.3, () => { capy.art = i % 2 ? 'capy_happy' : 'capy_munch'; s.pop(capy, 0.025); s.onSfx('munch'); if (i % 2 === 0) s.fx.burst('crumb', { x: 480, y: 880 }, 5, '#f7cf93', 0.6); });
         s.after(2.1, () => { capy.art = 'capy_love'; s.tween(party, { a: 1 }, 0.3); s.tween(capy, { w: 760, y: 640 }, 0.5, { ease: Ease.back }); s.onSfx('win'); s.fx.burst('heart', { x: 540, y: 520 }, 16, '#ff8f9c', 1.6); s.fx.burst('star', { x: 540, y: 520 }, 16, '#ffe08a', 1.8); });
         s.after(4, done);

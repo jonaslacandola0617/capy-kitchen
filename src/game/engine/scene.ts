@@ -1,7 +1,7 @@
 import { ART, type ArtName } from '../artManifest';
 import { clamp, dist, Ease, len, lerp, rotate, type V } from './math';
 import { Particles } from './particles';
-import type { CutOpts, DipOpts, DragOpts, Gesture, Mood, Place, Prop, PropOpts, ScoopOpts, Sfx, SwipeOpts, TapOpts, Target, Task, TaskBase, UseOpts, WaitOpts, Zone } from './types';
+import type { CutOpts, DipOpts, DragOpts, Gesture, Mood, Place, Prop, PropOpts, ScoopOpts, Sfx, StageOpts, SwipeOpts, TapOpts, Target, Task, TaskBase, UseOpts, WaitOpts, Zone } from './types';
 
 /** Fingers hide things: a held item floats this far above the pointer. */
 export const LIFT = 46;
@@ -10,6 +10,8 @@ const PAD = 34;
 interface Tween { t: number; delay: number; dur: number; o: Record<string, number>; from: Record<string, number> | null; to: Record<string, number>; ease: (k: number) => number; done?: () => void }
 interface Held { prop: Prop; pt: V; off: V; restore: Place & { z: number }; age: number; moved: number; tilt: number; over: boolean }
 interface Swiping { task: Task; from: V }
+/** Seconds a finished dish needs to leave the table before the next one appears. */
+const CLEAR = 0.55;
 
 /**
  * One kitchen table: a flat list of props plus a graph of small tasks (drag, use, tap, cut …).
@@ -33,6 +35,8 @@ export class Scene {
   private map = new Map<string, Prop>();
   private byId = new Map<string, Task>();
   private tweens: Tween[] = [];
+  private stages: (StageOpts & { at: 'soon' | 'out' | 'gone' })[] = [];
+  private clearing = 0;
   private swiping: Swiping | null = null;
   private slicing: { task: Task; last: V; t: number } | null = null;
   /** Pressed on something that a tap just freed: keep the finger down and it can be dragged away. */
@@ -111,12 +115,53 @@ export class Scene {
     this.bubble = { mood, icon, t: 0, at: { x: at.x, y: at.y } };
   }
 
+  /**
+   * One thing at a time: `show` stays off the table until every task in `after` is done.
+   * When every task in `until` is done, `clear` slides away and makes room for what comes next.
+   */
+  stage(o: StageOpts) {
+    for (const id of o.show) this.get(id).hidden = true;
+    this.stages.push({ ...o, at: 'soon' });
+    this.runStages(0);
+  }
+  private runStages(dt: number) {
+    const done = (ids: string[]) => ids.every((id) => this.isDone(id));
+    for (const g of this.stages) {
+      if (g.at !== 'out' || !g.until || !done(g.until)) continue;
+      g.at = 'gone';
+      const away = g.clear ?? g.show;
+      if (!away.length) continue;
+      this.clearing = CLEAR;
+      for (const id of away) {
+        const p = this.get(id);
+        p.drag = false;
+        this.after(0.25, () => this.tween(p, { x: p.x + 1200 }, 0.3, { ease: Ease.in, done: () => { p.hidden = true; } }));
+      }
+    }
+    if (this.clearing > 0) { this.clearing -= dt; return; }
+    for (const g of this.stages) {
+      if (g.at !== 'soon' || !done(g.after)) continue;
+      g.at = 'out';
+      if (this.time > 0) this.onSfx('pop');
+      for (const id of g.show) {
+        const p = this.get(id);
+        p.hidden = false;
+        if (this.time > 0) { p.s = 0.3; this.tween(p, { s: 1 }, 0.32, { ease: Ease.back }); }
+      }
+    }
+  }
+
   /* ───────── tasks ───────── */
+  /** Everything the task needs is on the table. */
+  private onTable(t: Task) {
+    const here = (id?: string) => !id || !this.map.get(id)?.hidden;
+    return here(t.item) && here(t.on) && t.targets().every((z) => typeof z !== 'string' || here(z));
+  }
   isDone(id: string) {
     return !!this.byId.get(id)?.done;
   }
   available(t: Task) {
-    return !t.done && t.needs.every((n) => this.isDone(n)) && (!t.when || t.when());
+    return !t.done && t.needs.every((n) => this.isDone(n)) && (!t.when || t.when()) && this.onTable(t);
   }
   complete(t: Task) {
     if (t.done) return;
@@ -519,13 +564,13 @@ export class Scene {
         const near = t.targets().some((z) => this.inside(z, v));
         if (near) { t.drop(p, v, t); p.s = 1; return; }
       }
-      const blocked = mine.some((t) => this.available(t)) ? undefined : mine.find((t) => t.kind !== 'scoop' && (t.goal ? [t.goal] : t.targets()).some((z) => this.inside(z, v, 0)));
+      const blocked = mine.some((t) => this.available(t)) ? undefined : mine.find((t) => t.kind !== 'scoop' && this.onTable(t) && (t.goal ? [t.goal] : t.targets()).some((z) => this.inside(z, v, 0)));
       if (blocked) {
         const first = this.next(), icon = first?.icon ?? this.iconFor(first);
         if (this.waiting(blocked)) { this.react('think', icon); this.onSfx('hmm'); }
         else this.mistake(p, icon);
       } else if (p.food && dist(v, h.restore) > 160) {
-        const wrong = this.tasks.some((t) => t.strict && !t.done && t.item !== p.id && t.targets().some((z) => this.inside(z, v, -6)));
+        const wrong = this.tasks.some((t) => t.strict && !t.done && t.item !== p.id && this.onTable(t) && t.targets().some((z) => this.inside(z, v, -6)));
         if (wrong) this.mistake(p);
       }
     }
@@ -602,6 +647,7 @@ export class Scene {
     const c = this.slicing;
     if (c && (c.t += dt) > 0.12) { c.t = 0; if (c.task.done) this.slicing = null; else c.task.tap!(c.task); }
     for (const t of this.tasks) if (t.tick && this.available(t)) t.tick(dt, t);
+    this.runStages(dt);
     for (const p of this.props) {
       if (p.wob > 0) p.wob = Math.max(0, p.wob - dt * 2.2);
       if (p.parent) {

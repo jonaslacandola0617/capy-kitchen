@@ -3,7 +3,9 @@ import { LEVELS } from './levels';
 
 export const MAX_HEARTS = 5, HEART_MS = 15 * 60_000, LEVEL_COINS = 20;
 export type Booster = 'hints' | 'freezes';
-export interface Settings { music: boolean; sfx: boolean; voice: boolean; vibrate: boolean; timer: boolean }
+export interface Settings { music: boolean; sfx: boolean; voice: boolean; vibrate: boolean; timer: boolean;
+  /** The glove shows every move, in every recipe. */
+  helper: boolean }
 export interface Save {
   v: 1; stars: Record<number, number>; coins: number; hearts: number;
   /** When the current missing heart started growing back. */
@@ -12,7 +14,7 @@ export interface Save {
   daily: { last: string; day: number };
   settings: Settings;
 }
-export const fresh = (): Save => ({ v: 1, stars: {}, coins: 60, hearts: MAX_HEARTS, heartAt: 0, hints: 3, freezes: 3, daily: { last: '', day: 0 }, settings: { music: true, sfx: true, voice: false, vibrate: true, timer: true } });
+export const fresh = (): Save => ({ v: 1, stars: {}, coins: 60, hearts: MAX_HEARTS, heartAt: 0, hints: 3, freezes: 3, daily: { last: '', day: 0 }, settings: { music: true, sfx: true, voice: false, vibrate: true, timer: true, helper: true } });
 
 /* Pure rules, all unit tested. */
 export const unlocked = (s: Save, id: number) => id === 1 || !!s.stars[id - 1] || !!s.stars[id];
@@ -44,14 +46,14 @@ export function buy(s: Save, o: Offer): Save | null {
   return { ...s, coins: s.coins - o.price, hints: s.hints + (o.give.hints ?? 0), freezes: s.freezes + (o.give.freezes ?? 0), ...(o.give.hearts ? { hearts: MAX_HEARTS, heartAt: 0 } : {}) };
 }
 
-export interface Gift { coins?: number; hints?: number; freezes?: number }
-export const GIFTS: Gift[] = [{ coins: 10 }, { hints: 1 }, { coins: 20 }, { freezes: 1 }, { coins: 30 }, { hints: 2 }, { coins: 60, hints: 1, freezes: 1 }];
+export interface Gift { coins?: number; freezes?: number }
+export const GIFTS: Gift[] = [{ coins: 10 }, { freezes: 1 }, { coins: 20 }, { freezes: 1 }, { coins: 30 }, { freezes: 2 }, { coins: 60, freezes: 2 }];
 export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const giftReady = (s: Save, d: Date) => s.daily.last !== dayKey(d);
 export function claimGift(s: Save, d: Date): Save {
   if (!giftReady(s, d)) return s;
   const g = GIFTS[s.daily.day % GIFTS.length];
-  return { ...s, coins: s.coins + (g.coins ?? 0), hints: s.hints + (g.hints ?? 0), freezes: s.freezes + (g.freezes ?? 0), daily: { last: dayKey(d), day: s.daily.day + 1 } };
+  return { ...s, coins: s.coins + (g.coins ?? 0), freezes: s.freezes + (g.freezes ?? 0), daily: { last: dayKey(d), day: s.daily.day + 1 } };
 }
 
 /** Accept anything that was in storage and return something playable. */

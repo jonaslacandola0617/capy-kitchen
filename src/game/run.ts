@@ -34,7 +34,7 @@ export class Run {
   onScene: (say: string, i: number) => void = () => {};
   onBuzz: () => void = () => {};
 
-  constructor(readonly level: Level, readonly opts: { timed: boolean; startAt?: number }) {
+  constructor(readonly level: Level, readonly opts: { timed: boolean; helper?: boolean; startAt?: number }) {
     this.time = level.time;
     this.index = opts.startAt ?? 0;
     this.load();
@@ -59,7 +59,7 @@ export class Run {
     const v = this.view();
     if ((Object.keys(v) as (keyof RunView)[]).some((k) => v[k] !== this.snap[k])) { this.snap = v; this.subs.forEach((f) => f()); }
   }
-  /** Light-bulb booster: show the next move until it has been done. Returns false if there is nothing to show. */
+  /** Light-bulb booster, for players who turned the helping hand off: show the next move until it has been done. Returns false if there is nothing to show. */
   hint() {
     const t = this.scene.next();
     if (this.phase !== 'play' || this.hintTask || !t) return false;
@@ -106,7 +106,7 @@ export class Run {
       if (this.hintTask && next?.id !== this.hintTask) this.hintTask = null;
       const busy = !!this.scene.held;
       this.idle = busy ? 0 : this.idle + dt;
-      const calm = this.level.tutorial ? 0.9 : this.opts.timed ? Infinity : 9;
+      const calm = this.opts.helper !== false ? 0.7 : this.opts.timed ? Infinity : 9;
       const show = !!next && (!!this.hintTask || this.idle > calm);
       this.guide = show ? next!.gesture() : null;
       this.guideT = this.guide ? this.guideT + dt : 0;

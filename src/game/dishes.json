@@ -101,5 +101,129 @@
     {"art": "floret", "x": 228, "y": 164, "w": 126, "rot": 10, "s": 0},
     {"art": "starfruit_slice", "x": 296, "y": 84, "w": 136, "rot": 12, "s": 0},
     {"art": "starfruit_slice", "x": 328, "y": 176, "w": 112, "rot": -14, "s": 0}
+  ] },
+  "bananatoast": { "base": "plate", "layers": [
+    {"art": "toast", "x": 0, "y": 6, "w": 310, "rot": -4, "s": 0},
+    {"art": "banana_slice", "x": -62, "y": -48, "w": 104, "s": 1},
+    {"art": "banana_slice", "x": 48, "y": -56, "w": 104, "rot": 30, "s": 1},
+    {"art": "banana_slice", "x": -54, "y": 54, "w": 104, "rot": 60, "s": 1},
+    {"art": "banana_slice", "x": 56, "y": 46, "w": 104, "rot": 90, "s": 1},
+    {"art": "honey_drip", "x": 0, "y": 6, "w": 190, "s": 2},
+    {"art": "blueberries", "x": 132, "y": 126, "w": 110, "s": 3},
+    {"art": "mint", "x": -136, "y": 118, "w": 110, "rot": -10, "s": 4}
+  ] },
+  "avotoast": { "base": "plate", "layers": [
+    {"art": "toast", "x": 0, "y": 0, "w": 310, "rot": 4, "s": 0},
+    {"art": "avocado_slices", "x": -8, "y": -26, "w": 236, "rot": -8, "s": 1},
+    {"art": "egg_boiled", "x": 18, "y": 58, "w": 136, "rot": 14, "s": 2},
+    {"art": "tomato_slice", "x": -138, "y": 104, "w": 112, "s": 3},
+    {"art": "tomato_slice", "x": -70, "y": 152, "w": 104, "s": 3},
+    {"art": "floret", "x": 138, "y": 116, "w": 104, "rot": 14, "s": 4}
+  ] },
+  "fruit": { "base": "bowl_serve", "layers": [
+    {"art": "starfruit_slice", "x": -76, "y": -84, "w": 150, "rot": -12, "s": 0},
+    {"art": "starfruit_slice", "x": 92, "y": 46, "w": 140, "rot": 14, "s": 0},
+    {"art": "banana_slice", "x": 50, "y": -100, "w": 108, "s": 1},
+    {"art": "banana_slice", "x": -106, "y": 16, "w": 108, "s": 1},
+    {"art": "banana_slice", "x": 4, "y": -14, "w": 104, "s": 1},
+    {"art": "strawberry_slice", "x": 116, "y": -46, "w": 104, "rot": 18, "s": 2},
+    {"art": "strawberry_slice", "x": -40, "y": 84, "w": 110, "rot": -16, "s": 2},
+    {"art": "strawberry_slice", "x": -6, "y": -92, "w": 96, "rot": 6, "s": 2},
+    {"art": "blueberries", "x": 42, "y": 100, "w": 120, "s": 3},
+    {"art": "blueberries", "x": -74, "y": -26, "w": 100, "s": 3},
+    {"art": "mint", "x": 36, "y": 24, "w": 104, "rot": 10, "s": 4}
+  ] },
+  "chowder": { "base": "bowl_serve", "layers": [
+    {"art": "liquid_soup", "x": 0, "y": 6, "w": 372, "s": 0},
+    {"art": "potato_cut", "x": -66, "y": -62, "w": 170, "rot": -14, "s": 1},
+    {"art": "potato_cut", "x": 52, "y": 74, "w": 160, "rot": 10, "s": 1},
+    {"art": "corn_heap", "x": 74, "y": -54, "w": 150, "s": 2},
+    {"art": "carrot_slice", "x": -94, "y": 44, "w": 84, "s": 3},
+    {"art": "carrot_slice", "x": -20, "y": 104, "w": 84, "s": 3},
+    {"art": "carrot_slice", "x": 10, "y": -104, "w": 80, "s": 3},
+    {"art": "scallion_bits", "x": -6, "y": 14, "w": 140, "rot": 16, "s": 4}
+  ] },
+  "onigiri": { "base": "plate", "layers": [
+    {"art": "rice_ball", "x": -84, "y": -70, "w": 196, "s": 0},
+    {"art": "rice_ball", "x": 90, "y": -66, "w": 196, "s": 0},
+    {"art": "rice_ball", "x": 0, "y": 74, "w": 200, "s": 0},
+    {"art": "nori_face", "x": -84, "y": -64, "w": 122, "s": 1},
+    {"art": "nori_face", "x": 90, "y": -60, "w": 122, "s": 1},
+    {"art": "nori_face", "x": 0, "y": 80, "w": 124, "s": 1},
+    {"art": "cucumber_slice", "x": -140, "y": 72, "w": 96, "s": 2},
+    {"art": "cucumber_slice", "x": -104, "y": 134, "w": 92, "s": 2},
+    {"art": "sauce_bowl", "x": 132, "y": 104, "w": 116, "s": 3}
+  ] },
+  "capycakes": { "base": "plate", "layers": [
+    {"art": "banana_slice", "x": -112, "y": -130, "w": 112, "s": 0},
+    {"art": "banana_slice", "x": 112, "y": -130, "w": 112, "rot": 40, "s": 0},
+    {"art": "pancake", "x": 4, "y": 24, "w": 336, "rot": 8, "s": 1},
+    {"art": "pancake", "x": 0, "y": 2, "w": 330, "rot": -6, "s": 1},
+    {"art": "nori_face", "x": 0, "y": 12, "w": 232, "s": 2},
+    {"art": "strawberry_slice", "x": -142, "y": 126, "w": 92, "rot": -20, "s": 3},
+    {"art": "strawberry_slice", "x": 142, "y": 126, "w": 92, "rot": 20, "s": 3}
+  ] },
+  "breakfast": { "base": "plate", "layers": [
+    {"art": "toast", "x": -78, "y": -66, "w": 186, "rot": -10, "s": 0},
+    {"art": "egg_fried", "x": 82, "y": -78, "w": 190, "s": 1},
+    {"art": "egg_fried", "x": 14, "y": 28, "w": 186, "rot": 40, "s": 1},
+    {"art": "octo_cooked", "x": 116, "y": 62, "w": 106, "rot": 10, "s": 2},
+    {"art": "octo_cooked", "x": 62, "y": 124, "w": 104, "rot": -8, "s": 2},
+    {"art": "tomato_slice", "x": -132, "y": 54, "w": 98, "s": 3},
+    {"art": "tomato_slice", "x": -86, "y": 118, "w": 98, "s": 3},
+    {"art": "mushroom_slice", "x": -18, "y": 146, "w": 92, "rot": -10, "s": 4}
+  ] },
+  "noodles": { "base": "plate", "layers": [
+    {"art": "noodles", "x": 0, "y": 0, "w": 330, "s": 0},
+    {"art": "floret", "x": -84, "y": -82, "w": 112, "rot": -14, "s": 1},
+    {"art": "floret", "x": 98, "y": -60, "w": 106, "rot": 16, "s": 1},
+    {"art": "floret", "x": -52, "y": 98, "w": 106, "rot": -6, "s": 1},
+    {"art": "carrot_slice", "x": 8, "y": -108, "w": 84, "s": 2},
+    {"art": "carrot_slice", "x": -116, "y": 20, "w": 84, "s": 2},
+    {"art": "carrot_slice", "x": 74, "y": 86, "w": 84, "s": 2},
+    {"art": "mushroom_slice", "x": 118, "y": 24, "w": 96, "rot": -16, "s": 3},
+    {"art": "sauce_zigzag", "x": -6, "y": 2, "w": 210, "s": 4}
+  ] },
+  "salmonbowl": { "base": "bowl_serve", "layers": [
+    {"art": "rice_ball", "x": 0, "y": 4, "w": 368, "s": 0},
+    {"art": "salmon_cooked", "x": 46, "y": 40, "w": 262, "rot": -14, "s": 1},
+    {"art": "avocado_slices", "x": -70, "y": -74, "w": 166, "rot": -20, "s": 2},
+    {"art": "cucumber_slice", "x": 70, "y": -92, "w": 90, "s": 3},
+    {"art": "cucumber_slice", "x": 122, "y": -46, "w": 90, "s": 3},
+    {"art": "scallion_bits", "x": -78, "y": 78, "w": 122, "s": 4}
+  ] },
+  "greens": { "base": "bowl_serve", "layers": [
+    {"art": "lettuce_leaf", "x": -70, "y": -60, "w": 230, "rot": -20, "s": 0},
+    {"art": "lettuce_leaf", "x": 76, "y": -56, "w": 226, "rot": 60, "s": 0},
+    {"art": "lettuce_leaf", "x": 4, "y": 76, "w": 240, "rot": 10, "s": 0},
+    {"art": "tomato_slice", "x": -100, "y": 34, "w": 104, "s": 1},
+    {"art": "tomato_slice", "x": 84, "y": -88, "w": 100, "s": 1},
+    {"art": "cucumber_slice", "x": -40, "y": -112, "w": 92, "s": 2},
+    {"art": "cucumber_slice", "x": 112, "y": 16, "w": 92, "s": 2},
+    {"art": "cucumber_slice", "x": -34, "y": 116, "w": 90, "s": 2},
+    {"art": "salmon_cooked", "x": 4, "y": 4, "w": 240, "rot": -12, "s": 3},
+    {"art": "lemon_slice", "x": 74, "y": 94, "w": 100, "rot": 12, "s": 4},
+    {"art": "sauce_zigzag", "x": 0, "y": 2, "w": 200, "s": 5}
+  ] },
+  "steakbowl": { "base": "bowl_serve", "layers": [
+    {"art": "rice_ball", "x": 0, "y": 4, "w": 368, "s": 0},
+    {"art": "steak_sliced", "x": 26, "y": 44, "w": 270, "rot": -8, "s": 1},
+    {"art": "egg_fried", "x": -60, "y": -68, "w": 186, "s": 2},
+    {"art": "onion_cut", "x": 88, "y": -82, "w": 124, "rot": 14, "s": 3},
+    {"art": "scallion_bits", "x": -94, "y": 66, "w": 104, "s": 4}
+  ] },
+  "picnic": { "base": "bento", "layers": [
+    {"art": "lettuce_leaf", "x": -176, "y": 140, "w": 400, "rot": 170, "s": 0},
+    {"art": "kimbap_piece", "x": -262, "y": -142, "w": 196, "s": 1},
+    {"art": "kimbap_piece", "x": -94, "y": -142, "w": 196, "rot": 40, "s": 1},
+    {"art": "kimbap_piece", "x": -262, "y": 40, "w": 196, "rot": 80, "s": 1},
+    {"art": "kimbap_piece", "x": -94, "y": 40, "w": 196, "rot": -30, "s": 1},
+    {"art": "egg_boiled", "x": -178, "y": 176, "w": 124, "rot": -14, "s": 2},
+    {"art": "octo_cooked", "x": 166, "y": -140, "w": 146, "rot": -8, "s": 3},
+    {"art": "octo_cooked", "x": 296, "y": -138, "w": 146, "rot": 8, "s": 3},
+    {"art": "strawberry_slice", "x": 150, "y": 96, "w": 112, "rot": -12, "s": 4},
+    {"art": "strawberry_slice", "x": 226, "y": 170, "w": 108, "rot": 10, "s": 4},
+    {"art": "banana_slice", "x": 250, "y": 74, "w": 104, "s": 5},
+    {"art": "banana_slice", "x": 330, "y": 148, "w": 104, "rot": 40, "s": 5}
   ] }
 }

@@ -60,6 +60,7 @@ export interface Task {
 }
 
 export type Slot = Partial<Place> & { x: number; y: number; rx?: number; ry?: number; taken?: boolean };
+export interface StageOpts { show: string[]; after: string[]; until?: string[]; clear?: string[] }
 export interface DragOpts extends TaskBase { item: string; to?: Target; slots?: Slot[]; at?: Partial<Place> | (() => Partial<Place>); keep?: boolean; strict?: boolean; pop?: boolean; dur?: number; sfx?: Sfx; done?: (p: Prop) => void }
 export interface UseOpts extends TaskBase { tool: string; over: Target; mode?: 'pour' | 'shake' | 'stir'; tilt?: number; time?: number; travel?: number; stream?: { color: string; w: number }; sfx?: Sfx; away?: boolean; onP?: (p: number, tip: V, dt: number, moved: number) => void; done?: () => void }
 export interface ScoopOpts extends TaskBase { tool: string; item: string; to: Target; at?: Partial<Place> & { x: number; y: number }; done?: (p: Prop) => void }
